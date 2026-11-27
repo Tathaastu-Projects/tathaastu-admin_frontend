@@ -48,6 +48,7 @@ import {
   FileText,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import RichTextEditor from "@/components/RichTextEditor";
 
 type ProductStatus = "draft" | "listed" | "unlisted";
 
@@ -161,6 +162,25 @@ const emptyForm = {
 
 function money(value?: number) {
   return `₹${Number(value || 0).toLocaleString("en-IN")}`;
+}
+
+function slugifyInput(value: string) {
+  return String(value || "")
+    .toLowerCase()
+    .trim()
+    .replace(/['’]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/(^-|-$)/g, "");
+}
+
+/** While typing: lowercase + hyphenate, but keep a trailing hyphen so users can continue. */
+function slugifyTyping(value: string) {
+  return String(value || "")
+    .toLowerCase()
+    .replace(/['’]/g, "")
+    .replace(/[^a-z0-9-]+/g, "-")
+    .replace(/-+/g, "-")
+    .replace(/^-/, "");
 }
 
 const ALLOWED_CATEGORIES = [
@@ -601,6 +621,11 @@ export default function ProductsPage() {
       setError("Product title is required");
       return;
     }
+    const normalizedSlug = slugifyInput(form.slug);
+    if (!normalizedSlug) {
+      setError("Slug is required");
+      return;
+    }
     setSaving(true);
     setError("");
     try {
@@ -614,6 +639,7 @@ export default function ProductsPage() {
         .slice(0, 20);
       const payload = {
         ...form,
+        slug: normalizedSlug,
         faqs,
         linkedRemedyId: form.linkedRemedyId || null,
         actor: user?.name || "Admin",
@@ -1182,9 +1208,41 @@ export default function ProductsPage() {
                       <span className="mb-1 block font-medium text-stone-700">Title *</span>
                       <input
                         value={form.title}
-                        onChange={(e) => setForm((prev) => ({ ...prev, title: e.target.value }))}
+                        onChange={(e) => {
+                          const title = e.target.value;
+                          setForm((prev) => {
+                            const next = { ...prev, title };
+                            // Auto-fill slug from title only while creating, if slug is empty
+                            if (!editingId && !slugifyInput(prev.slug)) {
+                              next.slug = slugifyInput(title);
+                            }
+                            return next;
+                          });
+                        }}
                         className="w-full rounded-xl border border-stone-200 px-3 py-2.5 outline-none focus:ring-2 focus:ring-brand-maroon/30"
                       />
+                    </label>
+                    <label className="text-sm">
+                      <span className="mb-1 block font-medium text-stone-700">Slug *</span>
+                      <input
+                        value={form.slug}
+                        onChange={(e) =>
+                          setForm((prev) => ({ ...prev, slug: slugifyTyping(e.target.value) }))
+                        }
+                        onBlur={() =>
+                          setForm((prev) => ({ ...prev, slug: slugifyInput(prev.slug) }))
+                        }
+                        className="w-full rounded-xl border border-stone-200 px-3 py-2.5 font-mono text-sm outline-none focus:ring-2 focus:ring-brand-maroon/30"
+                        placeholder="e.g. natural-pyrite-crystal-anklet"
+                        required
+                      />
+                      <span className="mt-1 block text-[11px] text-stone-500">
+                        Separate from product name. Store URL:{" "}
+                        <code className="rounded bg-stone-100 px-1 font-mono">
+                          /product/{slugifyInput(form.slug) || "your-slug"}
+                        </code>
+                        . Lowercase letters, numbers, and hyphens only.
+                      </span>
                     </label>
                     <label className="text-sm">
                       <span className="mb-1 block font-medium text-stone-700">SKU / Product Code</span>
@@ -1194,17 +1252,6 @@ export default function ProductsPage() {
                         className="w-full rounded-xl border border-stone-200 px-3 py-2.5 outline-none focus:ring-2 focus:ring-brand-maroon/30"
                         placeholder="e.g. NE245H"
                       />
-                      <span className="mt-1 block text-[11px] text-stone-500">
-                        After save, product URL becomes{" "}
-                        <code className="rounded bg-stone-100 px-1 font-mono">
-                          /product/
-                          {(form.sku || form.slug || "sku")
-                            .toLowerCase()
-                            .replace(/[^a-z0-9]+/g, "-")
-                            .replace(/^-|-$/g, "") || "sku"}
-                        </code>
-                        . Click Update Product, then open the shop listing (not an old browser tab).
-                      </span>
                     </label>
                     <label className="text-sm">
                       <span className="mb-1 block font-medium text-stone-700">Category</span>
@@ -1293,24 +1340,25 @@ export default function ProductsPage() {
                     </div>
                   </div>
 
-                  <label className="block text-sm">
+                  <div className="block text-sm">
                     <span className="mb-1 block font-medium text-stone-700">Short description</span>
-                    <input
+                    <RichTextEditor
                       value={form.shortDescription}
-                      onChange={(e) => setForm((prev) => ({ ...prev, shortDescription: e.target.value }))}
-                      className="w-full rounded-xl border border-stone-200 px-3 py-2.5"
+                      onChange={(html) => setForm((prev) => ({ ...prev, shortDescription: html }))}
+                      placeholder="Short summary — bold, bullets, etc."
+                      minHeight="5rem"
                     />
-                  </label>
+                  </div>
 
-                  <label className="block text-sm">
+                  <div className="block text-sm">
                     <span className="mb-1 block font-medium text-stone-700">Full description</span>
-                    <textarea
-                      rows={4}
+                    <RichTextEditor
                       value={form.description}
-                      onChange={(e) => setForm((prev) => ({ ...prev, description: e.target.value }))}
-                      className="w-full rounded-xl border border-stone-200 px-3 py-2.5"
+                      onChange={(html) => setForm((prev) => ({ ...prev, description: html }))}
+                      placeholder="Full story — use bold, italic, bullets, numbered lists…"
+                      minHeight="11rem"
                     />
-                  </label>
+                  </div>
 
                   <div className="rounded-2xl border border-brand-maroon/25 bg-[#faf6f2] p-4 ring-1 ring-brand-maroon/10">
                     <div className="flex flex-wrap items-center justify-between gap-2">
