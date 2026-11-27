@@ -39,7 +39,7 @@ function resolveMediaUrl(url?: string) {
 
 function categoryHref(slug: string) {
   const clean = String(slug || "").trim().replace(/^\/+|\/+$/g, "").replace(/^shop\//, "");
-  return clean ? `/shop/${clean}` : "/shop";
+  return clean ? `/${clean}` : "/shop";
 }
 
 export function ScreenToSpaceSection() {
@@ -77,7 +77,7 @@ export function ScreenToSpaceSection() {
                   imageUrl: String(item.imageUrl || ""),
                   categorySlug,
                   categoryLabel: String(item.categoryLabel || matched?.label || ""),
-                  categoryHref: categorySlug ? `/shop/${categorySlug}` : "/shop",
+                  categoryHref: categorySlug ? `/${categorySlug}` : "/shop",
                   isActive: item.isActive !== false,
                 } satisfies ReelItem;
               })
@@ -108,7 +108,7 @@ export function ScreenToSpaceSection() {
       imageUrl: "",
       categorySlug: first?.id || "crystal-bracelets",
       categoryLabel: first?.label || "Crystal Bracelets",
-      categoryHref: first?.href || "/shop/crystal-bracelets",
+      categoryHref: first?.href || "/crystal-bracelets",
       isActive: true,
     };
     setItems([...items, newItem]);

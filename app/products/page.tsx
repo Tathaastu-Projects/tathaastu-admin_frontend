@@ -1799,28 +1799,59 @@ export default function ProductsPage() {
                       ) : null}
                     </div>
 
+                    <div className="space-y-3 rounded-2xl border border-brand-maroon/20 bg-[#faf7f4] p-4">
+                      <div>
+                        <p className="font-medium text-stone-800">SEO (this product)</p>
+                        <p className="mt-0.5 text-[11px] text-stone-500">
+                          Used on Google / product page title &amp; description. Leave blank to use
+                          product name / short description.
+                        </p>
+                      </div>
+                      <label className="block text-sm">
+                        <span className="mb-1 flex items-center justify-between font-medium text-stone-700">
+                          Meta title
+                          <span className="text-[11px] font-normal text-stone-400">
+                            {form.seo.metaTitle.length}/60
+                          </span>
+                        </span>
+                        <input
+                          value={form.seo.metaTitle}
+                          onChange={(e) =>
+                            setForm((prev) => ({
+                              ...prev,
+                              seo: { ...prev.seo, metaTitle: e.target.value },
+                            }))
+                          }
+                          placeholder="e.g. Natural Pyrite Anklet | Wealth & Prosperity"
+                          maxLength={70}
+                          className="w-full rounded-xl border border-stone-200 bg-white px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-brand-maroon/25"
+                        />
+                      </label>
+                      <label className="block text-sm">
+                        <span className="mb-1 flex items-center justify-between font-medium text-stone-700">
+                          Meta description
+                          <span className="text-[11px] font-normal text-stone-400">
+                            {form.seo.metaDescription.length}/160
+                          </span>
+                        </span>
+                        <textarea
+                          value={form.seo.metaDescription}
+                          onChange={(e) =>
+                            setForm((prev) => ({
+                              ...prev,
+                              seo: { ...prev.seo, metaDescription: e.target.value },
+                            }))
+                          }
+                          placeholder="Short summary for search results (about 150–160 characters)."
+                          rows={3}
+                          maxLength={180}
+                          className="w-full rounded-xl border border-stone-200 bg-white px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-brand-maroon/25"
+                        />
+                      </label>
+                    </div>
+
                     <div className="space-y-3 rounded-2xl border border-stone-200 p-4">
-                      <p className="font-medium text-stone-800">SEO + Remedy link</p>
-                      <input
-                        value={form.seo.metaTitle}
-                        onChange={(e) =>
-                          setForm((prev) => ({ ...prev, seo: { ...prev.seo, metaTitle: e.target.value } }))
-                        }
-                        placeholder="Meta title"
-                        className="w-full rounded-xl border border-stone-200 px-3 py-2 text-sm"
-                      />
-                      <textarea
-                        value={form.seo.metaDescription}
-                        onChange={(e) =>
-                          setForm((prev) => ({
-                            ...prev,
-                            seo: { ...prev.seo, metaDescription: e.target.value },
-                          }))
-                        }
-                        placeholder="Meta description"
-                        rows={3}
-                        className="w-full rounded-xl border border-stone-200 px-3 py-2 text-sm"
-                      />
+                      <p className="font-medium text-stone-800">Remedy link</p>
                       <select
                         value={form.linkedRemedyId}
                         onChange={(e) => {

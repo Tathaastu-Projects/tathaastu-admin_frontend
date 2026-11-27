@@ -11,15 +11,15 @@ type CategoryOption = {
 };
 
 export const CATEGORY_TABS: CategoryOption[] = [
-  { id: "crystal-bracelets", label: "Crystal Bracelets", href: "/shop/crystal-bracelets" },
-  { id: "rudraksha", label: "Rudraksha", href: "/shop/rudraksha" },
-  { id: "crystal-anklets", label: "Crystal Anklets", href: "/shop/crystal-anklets" },
-  { id: "tumbles", label: "Tumbles", href: "/shop/tumbles" },
-  { id: "crystal-trees", label: "Crystal Trees", href: "/shop/crystal-trees" },
-  { id: "pyramids", label: "Pyramids", href: "/shop/pyramids" },
-  { id: "mala", label: "Mala", href: "/shop/mala" },
-  { id: "photo-frames", label: "Photo Frames", href: "/shop/photo-frames" },
-  { id: "other", label: "Other", href: "/shop/other" },
+  { id: "crystal-bracelets", label: "Crystal Bracelets", href: "/crystal-bracelets" },
+  { id: "rudraksha", label: "Rudraksha", href: "/rudraksha" },
+  { id: "crystal-anklets", label: "Crystal Anklets", href: "/crystal-anklets" },
+  { id: "tumbles", label: "Tumbles", href: "/tumbles" },
+  { id: "crystal-trees", label: "Crystal Trees", href: "/crystal-trees" },
+  { id: "pyramids", label: "Pyramids", href: "/pyramids" },
+  { id: "mala", label: "Mala", href: "/mala" },
+  { id: "photo-frames", label: "Photo Frames", href: "/photo-frames" },
+  { id: "other", label: "Other", href: "/other" },
 ];
 
 type CategoryBannerItem = {
@@ -99,7 +99,7 @@ export function CategoryBannersSection() {
     setForm({
       ...emptyForm,
       category,
-      ctaHref: `/shop/${category}`,
+      ctaHref: `/${category}`,
       sortOrder: String(existingForCat.length + 1),
     });
     setFile(null);
@@ -116,7 +116,7 @@ export function CategoryBannersSection() {
       titleLine2: banner.titleLine2 || "",
       subtitle: banner.subtitle || "",
       ctaLabel: banner.ctaLabel || "",
-      ctaHref: banner.ctaHref || `/shop/${banner.category || activeCategory}`,
+      ctaHref: banner.ctaHref || `/${banner.category || activeCategory}`,
       imageUrl: banner.imageUrl || "",
       sortOrder: String(banner.sortOrder ?? ""),
       isActive: banner.isActive !== false,
@@ -150,7 +150,7 @@ export function CategoryBannersSection() {
       body.set("titleLine2", form.titleLine2.trim());
       body.set("subtitle", form.subtitle.trim());
       body.set("ctaLabel", form.ctaLabel.trim());
-      body.set("ctaHref", form.ctaHref.trim() || `/shop/${form.category}`);
+      body.set("ctaHref", form.ctaHref.trim() || `/${form.category}`);
       body.set("sortOrder", form.sortOrder || "0");
       body.set("isActive", form.isActive ? "true" : "false");
       if (file) {
@@ -262,7 +262,7 @@ export function CategoryBannersSection() {
             </span>
           </div>
           <a
-            href={`${STORE_ORIGIN}/shop/${currentTab.id}`}
+            href={`${STORE_ORIGIN}/${currentTab.id}`}
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex items-center gap-1 text-xs font-medium text-brand-maroon hover:underline"
@@ -294,7 +294,7 @@ export function CategoryBannersSection() {
                     </p>
                     {banner.subtitle ? <p className="mt-1 text-sm text-stone-600">{banner.subtitle}</p> : null}
                     <p className="mt-2 text-xs text-stone-500">
-                      {banner.ctaLabel ? `Button: "${banner.ctaLabel}"` : "No button (full banner click)"} · Link: {banner.ctaHref || `/shop/${banner.category}`}
+                      {banner.ctaLabel ? `Button: "${banner.ctaLabel}"` : "No button (full banner click)"} · Link: {banner.ctaHref || `/${banner.category}`}
                       {banner.isActive === false ? " · Hidden" : " · Visible"}
                     </p>
                   </div>
@@ -362,7 +362,7 @@ export function CategoryBannersSection() {
                     setForm((prev) => ({
                       ...prev,
                       category: nextCat,
-                      ctaHref: prev.ctaHref && prev.ctaHref !== `/shop/${prev.category}` ? prev.ctaHref : `/shop/${nextCat}`,
+                      ctaHref: prev.ctaHref && prev.ctaHref !== `/${prev.category}` ? prev.ctaHref : `/${nextCat}`,
                     }));
                   }}
                   className="mt-1 w-full rounded-xl border border-stone-200 px-3 py-2 text-sm"
@@ -474,7 +474,7 @@ export function CategoryBannersSection() {
                 Banner click destination link <span className="font-normal text-stone-400">(optional)</span>
                 <input
                   value={form.ctaHref}
-                  placeholder={`/shop/${form.category}`}
+                  placeholder={`/${form.category}`}
                   onChange={(event) => setForm((prev) => ({ ...prev, ctaHref: event.target.value }))}
                   className="mt-1 w-full rounded-xl border border-stone-200 px-3 py-2 text-sm"
                 />
