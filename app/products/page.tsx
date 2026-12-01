@@ -46,6 +46,7 @@ import {
   AlertCircle,
   Loader2,
   FileText,
+  GripVertical,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import RichTextEditor from "@/components/RichTextEditor";
@@ -95,6 +96,18 @@ interface Product {
   attributes?: Record<string, string>;
   seo?: { metaTitle?: string; metaDescription?: string };
   faqs?: { question: string; answer: string }[];
+  tags?: string[];
+  contentSections?: {
+    shopByRashi?: string;
+    keyBenefits?: string;
+    howToWear?: string;
+    bestDayToWear?: string;
+    productSpecification?: string;
+    careInstructions?: string;
+    packaging?: string;
+    returnExchange?: string;
+  };
+  boughtTogetherProductIds?: string[];
   linkedRemedyId?: string | null;
   linkedRemedyName?: string;
   discountPercent?: number;
@@ -154,6 +167,18 @@ const emptyForm = {
   },
   seo: { metaTitle: "", metaDescription: "" },
   faqs: [] as { question: string; answer: string }[],
+  tagsText: "",
+  contentSections: {
+    shopByRashi: "",
+    keyBenefits: "",
+    howToWear: "",
+    bestDayToWear: "",
+    productSpecification: "",
+    careInstructions: "",
+    packaging: "",
+    returnExchange: "",
+  },
+  boughtTogetherIdsText: "",
   linkedRemedyId: "",
   linkedRemedyName: "",
   variants: [] as Variant[],
@@ -238,6 +263,46 @@ function statusTone(status: ProductStatus) {
   return "bg-slate-200 text-slate-700";
 }
 
+/** One main image only; main sits at index 0. */
+function normalizeFormImages(images: ProductImage[]): ProductImage[] {
+  if (!images.length) return [];
+  const primaryIndex = images.findIndex((img) => img.isPrimary);
+  const ordered = images.map((img) => ({ ...img }));
+  if (primaryIndex > 0) {
+    const [main] = ordered.splice(primaryIndex, 1);
+    ordered.unshift(main);
+  }
+  return ordered.map((img, index) => ({ ...img, isPrimary: index === 0 }));
+}
+
+function withMainAtIndex(images: ProductImage[], mainIndex: number): ProductImage[] {
+  if (!images.length) return [];
+  const ordered = images.map((img) => ({ ...img }));
+  const safeIndex = Math.min(Math.max(mainIndex, 0), ordered.length - 1);
+  if (safeIndex > 0) {
+    const [main] = ordered.splice(safeIndex, 1);
+    ordered.unshift(main);
+  }
+  return ordered.map((img, index) => ({ ...img, isPrimary: index === 0 }));
+}
+
+function reorderFormImages(images: ProductImage[], fromIndex: number, toIndex: number): ProductImage[] {
+  if (
+    fromIndex === toIndex ||
+    fromIndex < 0 ||
+    toIndex < 0 ||
+    fromIndex >= images.length ||
+    toIndex >= images.length
+  ) {
+    return normalizeFormImages(images);
+  }
+  const next = images.map((img) => ({ ...img }));
+  const [moved] = next.splice(fromIndex, 1);
+  next.splice(toIndex, 0, moved);
+  // First position is always the main image
+  return next.map((img, index) => ({ ...img, isPrimary: index === 0 }));
+}
+
 export default function ProductsPage() {
   const user = useAuthStore((state) => state.user);
   const [products, setProducts] = useState<Product[]>([]);
@@ -262,6 +327,7 @@ export default function ProductsPage() {
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState(emptyForm);
+  const [dragImageIndex, setDragImageIndex] = useState<number | null>(null);
   const [showAudits, setShowAudits] = useState(false);
   const [showImportModal, setShowImportModal] = useState(false);
   const [importFile, setImportFile] = useState<File | null>(null);
@@ -467,10 +533,22 @@ export default function ProductsPage() {
           answer: String(item?.answer || "").trim(),
         }))
         .filter((item) => item.question || item.answer),
+      tagsText: (product.tags || []).join(", "),
+      contentSections: {
+        shopByRashi: product.contentSections?.shopByRashi || "",
+        keyBenefits: product.contentSections?.keyBenefits || "",
+        howToWear: product.contentSections?.howToWear || "",
+        bestDayToWear: product.contentSections?.bestDayToWear || "",
+        productSpecification: product.contentSections?.productSpecification || "",
+        careInstructions: product.contentSections?.careInstructions || "",
+        packaging: product.contentSections?.packaging || "",
+        returnExchange: product.contentSections?.returnExchange || "",
+      },
+      boughtTogetherIdsText: (product.boughtTogetherProductIds || []).join(", "),
       linkedRemedyId: product.linkedRemedyId || "",
       linkedRemedyName: product.linkedRemedyName || "",
       variants: product.variants || [],
-      images: product.images || [],
+      images: normalizeFormImages(product.images || []),
     });
     setShowForm(true);
   };
@@ -541,18 +619,16 @@ export default function ProductsPage() {
     setUploadingImages(true);
     setError("");
     try {
-      const endpoint = editingId
-        ? `/api/products/${editingId}/images`
-        : "/api/products/upload-images";
+      // Always stage uploads only — product images persist on Save / Update Product
+      const endpoint = "/api/products/upload-images";
 
       let data: {
         success?: boolean;
         message?: string;
-        data?: Product | ProductImage[];
+        data?: ProductImage[];
       } | null = null;
       let lastFail = "";
       let lastOk = false;
-      // Fresh FormData each try — required when 3 Admin devices hit the lock together
       for (let attempt = 0; attempt < 4; attempt += 1) {
         const body = new FormData();
         Array.from(files).forEach((file) => body.append("images", file));
@@ -568,14 +644,14 @@ export default function ProductsPage() {
         data = await parseApiJson<{
           success?: boolean;
           message?: string;
-          data?: Product | ProductImage[];
+          data?: ProductImage[];
         }>(response);
         lastOk = response.ok;
         if (response.ok && data.success) break;
         if (response.status === 409 || response.status === 502 || response.status === 503) {
           lastFail = asErrorMessage(
             data.message,
-            "Another device is saving right now. Retrying…"
+            "Upload busy right now. Retrying…"
           );
           await new Promise((r) => setTimeout(r, 800 + attempt * 500));
           continue;
@@ -584,15 +660,6 @@ export default function ProductsPage() {
       }
       if (!data || !lastOk || !data.success) {
         throw new Error(asErrorMessage(data?.message, lastFail || "Image upload failed"));
-      }
-
-      if (editingId && data.data && !Array.isArray(data.data)) {
-        const productDoc = data.data;
-        setForm((prev) => ({ ...prev, images: productDoc.images || [] }));
-        setProducts((prev) =>
-          prev.map((p) => (p._id === editingId ? { ...p, images: productDoc.images || [] } : p))
-        );
-        return;
       }
 
       const uploaded: ProductImage[] = Array.isArray(data.data) ? data.data : [];
@@ -606,8 +673,7 @@ export default function ProductsPage() {
             isPrimary: !hadImages && index === 0,
           })),
         ];
-        if (next.length && !next.some((img) => img.isPrimary)) next[0].isPrimary = true;
-        return { ...prev, images: next };
+        return { ...prev, images: normalizeFormImages(next) };
       });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Image upload failed");
@@ -637,10 +703,20 @@ export default function ProductsPage() {
         }))
         .filter((item) => item.question && item.answer)
         .slice(0, 20);
+      const { tagsText, boughtTogetherIdsText, ...formRest } = form;
       const payload = {
-        ...form,
+        ...formRest,
+        images: normalizeFormImages(form.images || []),
         slug: normalizedSlug,
         faqs,
+        tags: String(tagsText || "")
+          .split(",")
+          .map((t) => t.trim())
+          .filter(Boolean),
+        boughtTogetherProductIds: String(boughtTogetherIdsText || "")
+          .split(",")
+          .map((id) => id.trim())
+          .filter(Boolean),
         linkedRemedyId: form.linkedRemedyId || null,
         actor: user?.name || "Admin",
         actorEmail: user?.email || "",
@@ -1197,7 +1273,14 @@ export default function ProductsPage() {
                     </h2>
                     <p className="text-sm text-stone-500">Draft first, then publish/list for the website.</p>
                   </div>
-                  <button type="button" onClick={() => setShowForm(false)} className="rounded-full p-2 hover:bg-stone-100">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDragImageIndex(null);
+                      setShowForm(false);
+                    }}
+                    className="rounded-full p-2 hover:bg-stone-100"
+                  >
                     <X className="h-5 w-5" />
                   </button>
                 </div>
@@ -1487,6 +1570,76 @@ export default function ProductsPage() {
                     </div>
                   </div>
 
+                  <div className="rounded-2xl border border-stone-200 bg-stone-50/60 p-4">
+                    <p className="text-sm font-semibold text-stone-800">Tags &amp; filters</p>
+                    <p className="mt-1 text-xs text-stone-500">
+                      Comma-separated tags improve Intention / Zodiac / Tags filters on the storefront.
+                      Also set Zodiac under Attributes.
+                    </p>
+                    <label className="mt-3 block text-sm">
+                      <span className="mb-1 block font-medium text-stone-700">Tags</span>
+                      <input
+                        value={form.tagsText}
+                        onChange={(e) => setForm((prev) => ({ ...prev, tagsText: e.target.value }))}
+                        className="w-full rounded-xl border border-stone-200 px-3 py-2.5"
+                        placeholder="peace, aries, protection, rashi"
+                      />
+                    </label>
+                    <label className="mt-3 block text-sm">
+                      <span className="mb-1 block font-medium text-stone-700">
+                        Bought together product IDs
+                      </span>
+                      <input
+                        value={form.boughtTogetherIdsText}
+                        onChange={(e) =>
+                          setForm((prev) => ({ ...prev, boughtTogetherIdsText: e.target.value }))
+                        }
+                        className="w-full rounded-xl border border-stone-200 px-3 py-2.5"
+                        placeholder="Paste product Mongo IDs, comma-separated"
+                      />
+                    </label>
+                  </div>
+
+                  <div className="rounded-2xl border border-stone-200 bg-stone-50/60 p-4">
+                    <p className="text-sm font-semibold text-stone-800">Product page accordions</p>
+                    <p className="mt-1 text-xs text-stone-500">
+                      Optional HTML/text blocks shown as drop-downs under Add to Cart.
+                    </p>
+                    <div className="mt-3 grid gap-3 md:grid-cols-2">
+                      {(
+                        [
+                          ["shopByRashi", "Shop by Rashi"],
+                          ["keyBenefits", "Key Benefits"],
+                          ["howToWear", "How to Wear"],
+                          ["bestDayToWear", "Best Day to Wear"],
+                          ["productSpecification", "Product Specification"],
+                          ["careInstructions", "Care Instructions"],
+                          ["packaging", "Packaging"],
+                          ["returnExchange", "Return & Exchange"],
+                        ] as const
+                      ).map(([key, label]) => (
+                        <label key={key} className="text-sm">
+                          <span className="mb-1 block font-medium text-stone-700">{label}</span>
+                          <textarea
+                            rows={3}
+                            value={form.contentSections[key]}
+                            onChange={(e) =>
+                              setForm((prev) => ({
+                                ...prev,
+                                contentSections: {
+                                  ...prev.contentSections,
+                                  [key]: e.target.value,
+                                },
+                              }))
+                            }
+                            className="w-full rounded-xl border border-stone-200 px-3 py-2"
+                            placeholder={`${label} content`}
+                          />
+                        </label>
+                      ))}
+                    </div>
+                  </div>
+
                   <div className="grid gap-4 md:grid-cols-5">
                     <label className="text-sm">
                       <span className="mb-1 block font-medium text-stone-700">MRP</span>
@@ -1676,10 +1829,12 @@ export default function ProductsPage() {
                     <div className="rounded-2xl border border-stone-200 p-4">
                       <p className="mb-1 font-medium text-stone-800">Product images</p>
                       <p className="mb-2 text-[11px] text-stone-500">
-                        Safe for multi-device (same Admin login). If another device is saving, upload auto-retries.
+                        Changes apply only when you click{" "}
+                        {editingId ? "Update Product" : "Save Product"}. Closing cancel discards
+                        add/remove/reorder.
                       </p>
                       <p className="mb-3 text-xs text-stone-500">
-                        Select multiple photos from your computer (max 12, ~8&nbsp;MB each). No URL paste.
+                        Drag to reorder. First image is Main. Max 12 photos (~8&nbsp;MB each).
                       </p>
                       <label
                         className={cn(
@@ -1708,25 +1863,52 @@ export default function ProductsPage() {
                         {form.images.map((img, index) => (
                           <div
                             key={`${img.url}-${index}`}
-                            className="relative h-20 w-20 overflow-hidden rounded-xl bg-stone-100 ring-1 ring-stone-200"
+                            draggable
+                            onDragStart={(e) => {
+                              setDragImageIndex(index);
+                              e.dataTransfer.effectAllowed = "move";
+                              e.dataTransfer.setData("text/plain", String(index));
+                            }}
+                            onDragOver={(e) => {
+                              e.preventDefault();
+                              e.dataTransfer.dropEffect = "move";
+                            }}
+                            onDrop={(e) => {
+                              e.preventDefault();
+                              const fromRaw = e.dataTransfer.getData("text/plain");
+                              const fromIndex =
+                                dragImageIndex ?? (fromRaw !== "" ? Number(fromRaw) : NaN);
+                              setDragImageIndex(null);
+                              if (!Number.isFinite(fromIndex)) return;
+                              setForm((prev) => ({
+                                ...prev,
+                                images: reorderFormImages(prev.images, fromIndex, index),
+                              }));
+                            }}
+                            onDragEnd={() => setDragImageIndex(null)}
+                            className={cn(
+                              "relative h-20 w-20 cursor-grab overflow-hidden rounded-xl bg-stone-100 ring-1 ring-stone-200 active:cursor-grabbing",
+                              dragImageIndex === index && "opacity-60 ring-2 ring-brand-maroon",
+                            )}
+                            title="Drag to change position"
                           >
+                            <span className="absolute left-0.5 top-0.5 z-[1] rounded bg-black/45 p-0.5 text-white">
+                              <GripVertical className="h-3 w-3" />
+                            </span>
                             {/* eslint-disable-next-line @next/next/no-img-element */}
                             <img src={img.url} alt={img.alt || ""} className="h-full w-full object-cover" />
-                            {img.isPrimary ? (
+                            {img.isPrimary || index === 0 ? (
                               <span className="absolute left-1 bottom-1 rounded bg-brand-maroon px-1 text-[9px] font-semibold uppercase text-white">
                                 Main
                               </span>
                             ) : (
                               <button
                                 type="button"
-                                title="Set as main image"
+                                title="Set as main image (moves to first)"
                                 onClick={() =>
                                   setForm((prev) => ({
                                     ...prev,
-                                    images: prev.images.map((item, i) => ({
-                                      ...item,
-                                      isPrimary: i === index,
-                                    })),
+                                    images: withMainAtIndex(prev.images, index),
                                   }))
                                 }
                                 className="absolute left-1 bottom-1 rounded bg-black/55 px-1 text-[9px] font-semibold uppercase text-white"
@@ -1736,56 +1918,12 @@ export default function ProductsPage() {
                             )}
                             <button
                               type="button"
-                              title="Remove image"
+                              title="Remove image (saved on Update Product)"
                               onClick={() => {
-                                void (async () => {
-                                  const url = img.url;
-                                  if (editingId && url) {
-                                    try {
-                                      const response = await fetch(
-                                        `/api/products/${editingId}/images?url=${encodeURIComponent(url)}`,
-                                        {
-                                          method: "DELETE",
-                                          headers: {
-                                            "x-actor-name": user?.name || "Admin",
-                                            "x-actor-email": user?.email || "",
-                                          },
-                                        }
-                                      );
-                                      const data = await parseApiJson<{
-                                        success?: boolean;
-                                        message?: string;
-                                        data?: Product;
-                                      }>(response);
-                                      if (!response.ok || !data.success) {
-                                        throw new Error(
-                                          asErrorMessage(data.message, "Failed to remove image")
-                                        );
-                                      }
-                                      const nextImages = data.data?.images || [];
-                                      setForm((prev) => ({ ...prev, images: nextImages }));
-                                      setProducts((prev) =>
-                                        prev.map((p) =>
-                                          p._id === editingId ? { ...p, images: nextImages } : p
-                                        )
-                                      );
-                                      return;
-                                    } catch (err) {
-                                      setError(
-                                        err instanceof Error ? err.message : "Failed to remove image"
-                                      );
-                                      return;
-                                    }
-                                  }
-                                  // New product (not saved yet) — drop from form only
-                                  setForm((prev) => {
-                                    const next = prev.images.filter((_, i) => i !== index);
-                                    if (next.length && !next.some((item) => item.isPrimary)) {
-                                      next[0].isPrimary = true;
-                                    }
-                                    return { ...prev, images: next };
-                                  });
-                                })();
+                                setForm((prev) => {
+                                  const next = prev.images.filter((_, i) => i !== index);
+                                  return { ...prev, images: normalizeFormImages(next) };
+                                });
                               }}
                               className="absolute right-1 top-1 rounded-full bg-black/60 p-0.5 text-white"
                             >
@@ -1876,7 +2014,14 @@ export default function ProductsPage() {
                 </div>
 
                 <div className="flex justify-end gap-3 border-t border-stone-100 px-6 py-4">
-                  <button type="button" onClick={() => setShowForm(false)} className="rounded-xl border border-stone-200 px-4 py-2.5 text-sm">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDragImageIndex(null);
+                      setShowForm(false);
+                    }}
+                    className="rounded-xl border border-stone-200 px-4 py-2.5 text-sm"
+                  >
                     Cancel
                   </button>
                   <button
