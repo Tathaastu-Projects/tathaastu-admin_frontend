@@ -12,7 +12,6 @@ type Featured = {
   imageLabel: string;
   points: string[];
   ctaLabel: string;
-  ctaHref: string;
 };
 
 const EMPTY: Featured = {
@@ -23,7 +22,6 @@ const EMPTY: Featured = {
   imageLabel: "Mind Peace",
   points: ["Authentically Sourced", "Mindful Rituals", "Positive Energy", "Traditional Craftsmanship"],
   ctaLabel: "Shop now",
-  ctaHref: "/product/gm-karungali-mala",
 };
 
 const STORE_ORIGIN = "http://localhost:3025";
@@ -109,7 +107,6 @@ export function FeaturedFindsSection() {
       body.set("imageLabel", form.imageLabel.trim());
       body.set("points", pointsText);
       body.set("ctaLabel", form.ctaLabel.trim());
-      body.set("ctaHref", form.ctaHref.trim());
       if (videoFile) {
         body.set("video", videoFile);
       } else if (form.videoUrl !== undefined) {
@@ -392,14 +389,6 @@ export function FeaturedFindsSection() {
           <input
             value={form.ctaLabel}
             onChange={(event) => setForm((prev) => ({ ...prev, ctaLabel: event.target.value }))}
-            className="mt-1 w-full rounded-xl border border-stone-200 px-3 py-2"
-          />
-        </label>
-        <label className="block text-sm text-stone-700">
-          Button link
-          <input
-            value={form.ctaHref}
-            onChange={(event) => setForm((prev) => ({ ...prev, ctaHref: event.target.value }))}
             className="mt-1 w-full rounded-xl border border-stone-200 px-3 py-2"
           />
         </label>

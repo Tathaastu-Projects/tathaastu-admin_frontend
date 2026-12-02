@@ -44,10 +44,13 @@ interface OrderItem {
 interface StoreOrder {
   _id: string;
   orderNumber: string;
+  /** true when the shopper checked out without signing in */
+  isGuest?: boolean;
   customer: { name: string; email?: string; phone: string };
   shippingAddress: {
     line1: string;
     line2?: string;
+    landmark?: string;
     city: string;
     state: string;
     pincode: string;
@@ -427,7 +430,14 @@ export default function StoreOrdersPage() {
                         {order.orderNumber}
                       </td>
                       <td className="px-5 py-4">
-                        <div className="font-medium text-gray-800">{order.customer?.name}</div>
+                        <div className="flex items-center gap-2 font-medium text-gray-800">
+                          {order.customer?.name}
+                          {order.isGuest ? (
+                            <span className="rounded-full bg-orange-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-orange-800">
+                              Guest
+                            </span>
+                          ) : null}
+                        </div>
                         <div className="text-sm text-gray-500">{order.customer?.phone}</div>
                       </td>
                       <td className="px-5 py-4 text-gray-700">
@@ -518,14 +528,26 @@ export default function StoreOrdersPage() {
               ) : null}
 
               <section className="rounded-xl border border-gray-200 p-4 space-y-2">
-                <h3 className="font-semibold text-gray-800">Customer</h3>
+                <h3 className="flex items-center gap-2 font-semibold text-gray-800">
+                  Customer
+                  <span
+                    className={cn(
+                      "rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide",
+                      selected.isGuest
+                        ? "bg-orange-100 text-orange-800"
+                        : "bg-emerald-100 text-emerald-800"
+                    )}
+                  >
+                    {selected.isGuest ? "Guest checkout" : "Registered"}
+                  </span>
+                </h3>
                 <p className="text-gray-900">{selected.customer?.name}</p>
                 <p className="flex items-center gap-2 text-sm text-gray-600">
                   <Phone className="w-4 h-4" /> {selected.customer?.phone}
                 </p>
-                {selected.customer?.email ? (
-                  <p className="text-sm text-gray-600">{selected.customer.email}</p>
-                ) : null}
+                <p className="text-sm text-gray-600">
+                  {selected.customer?.email || "Email not provided"}
+                </p>
               </section>
 
               <section className="rounded-xl border border-gray-200 p-4 space-y-2">
@@ -535,6 +557,12 @@ export default function StoreOrdersPage() {
                 <p className="text-sm text-gray-700 leading-relaxed">
                   {selected.shippingAddress?.line1}
                   {selected.shippingAddress?.line2 ? `, ${selected.shippingAddress.line2}` : ""}
+                  {selected.shippingAddress?.landmark ? (
+                    <>
+                      <br />
+                      Landmark: {selected.shippingAddress.landmark}
+                    </>
+                  ) : null}
                   <br />
                   {selected.shippingAddress?.city}, {selected.shippingAddress?.state}{" "}
                   {selected.shippingAddress?.pincode}
