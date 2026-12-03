@@ -19,6 +19,7 @@ import {
   Home,
   Images,
   UserPlus,
+  ListTree,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -29,6 +30,7 @@ const menuItems = [
   { name: "Store Orders", href: "/store-orders", icon: Store },
   { name: "Home Page", href: "/home-page", icon: Home },
   { name: "Category Banners", href: "/category-banners", icon: Images },
+  { name: "Dropdown Menu", href: "/nav-menu", icon: ListTree },
   { name: "Create Admin Account", href: "/admin-users", icon: UserPlus },
   { name: "Query Tracker", href: "/queries", icon: MessageSquare },
   { name: "PPT Builder", href: "/ppt-builder", icon: Presentation },
@@ -55,7 +57,7 @@ export default function Sidebar() {
         <p className="px-4 pb-1 pt-1 text-[10px] font-semibold uppercase tracking-wider text-gray-400">
           Website store
         </p>
-        {menuItems.slice(0, 7).map((item) => {
+        {menuItems.slice(0, 8).map((item) => {
           const Icon = item.icon;
           const path = pathname || "";
           const isActive = path === item.href || path.startsWith(`${item.href}/`);
@@ -80,7 +82,7 @@ export default function Sidebar() {
         <p className="px-4 pb-1 pt-4 text-[10px] font-semibold uppercase tracking-wider text-gray-400">
           Other tools
         </p>
-        {menuItems.slice(7).map((item) => {
+        {menuItems.slice(8).map((item) => {
           const Icon = item.icon;
           const path = pathname || "";
           const isActive = path === item.href || path.startsWith(`${item.href}/`);
