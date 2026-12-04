@@ -26,6 +26,7 @@ function authHeaders(token: string | null) {
 export default function AdminUsersPage() {
   const token = useAuthStore((state) => state.token);
   const currentUser = useAuthStore((state) => state.user);
+  const isSuper = currentUser?.role === "superadmin";
 
   const [admins, setAdmins] = useState<AdminRow[]>([]);
   const [loading, setLoading] = useState(true);
@@ -43,7 +44,7 @@ export default function AdminUsersPage() {
   const [editPassword, setEditPassword] = useState("");
 
   const loadAdmins = useCallback(async () => {
-    if (!token) return;
+    if (!token || !isSuper) return;
     setLoading(true);
     setError("");
     try {
@@ -61,11 +62,15 @@ export default function AdminUsersPage() {
     } finally {
       setLoading(false);
     }
-  }, [token]);
+  }, [token, isSuper]);
 
   useEffect(() => {
+    if (!isSuper) {
+      setLoading(false);
+      return;
+    }
     void loadAdmins();
-  }, [loadAdmins]);
+  }, [loadAdmins, isSuper]);
 
   const createAdmin = async (e: FormEvent) => {
     e.preventDefault();
@@ -178,6 +183,19 @@ export default function AdminUsersPage() {
     }
   };
 
+  if (!isSuper) {
+    return (
+      <DashboardLayout>
+        <div className="p-6">
+          <h1 className="text-3xl font-bold text-gray-800 mb-2">Create Admin Account</h1>
+          <p className="max-w-xl rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+            Only a super admin can open this screen.
+          </p>
+        </div>
+      </DashboardLayout>
+    );
+  }
+
   const editingSelf = editId != null && editId === currentUser?.id;
 
   return (
@@ -187,7 +205,7 @@ export default function AdminUsersPage() {
           <div>
             <h1 className="text-3xl font-bold text-gray-800 mb-2">Create Admin Account</h1>
             <p className="text-gray-600 max-w-2xl">
-              Create admin, super admin, or user logins, and update their name, email, role, or
+              Super admin only. Create admin or user logins, and update their name, email, role, or
               password.
             </p>
           </div>

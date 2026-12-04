@@ -7,6 +7,7 @@ import { useAuthStore } from "@/store/authStore";
 
 export default function SettingsPage() {
   const user = useAuthStore((state) => state.user);
+  const isSuper = user?.role === "superadmin";
 
   return (
     <DashboardLayout>
@@ -14,11 +15,17 @@ export default function SettingsPage() {
         <div>
           <h1 className="text-3xl font-bold text-gray-800 mb-2">Settings</h1>
           <p className="text-gray-600">
-            Your profile for this admin session. Account create, edit, password, and delete live on{" "}
-            <Link href="/admin-users" className="font-semibold text-spiritual-purple hover:underline">
-              Create Admin Account
-            </Link>
-            .
+            Your profile for this admin session.
+            {isSuper ? (
+              <>
+                {" "}
+                Account create, edit, password, and delete live on{" "}
+                <Link href="/admin-users" className="font-semibold text-spiritual-purple hover:underline">
+                  Create Admin Account
+                </Link>
+                .
+              </>
+            ) : null}
           </p>
         </div>
 

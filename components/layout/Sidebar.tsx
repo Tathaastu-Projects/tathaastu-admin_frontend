@@ -33,7 +33,7 @@ const menuItems = [
   { name: "Home Page", href: "/home-page", icon: Home, group: "store" },
   { name: "Category Banners", href: "/category-banners", icon: Images, group: "store" },
   { name: "Dropdown Menu", href: "/nav-menu", icon: ListTree, group: "store" },
-  { name: "Create Admin Account", href: "/admin-users", icon: UserPlus, group: "store" },
+  { name: "Create Admin Account", href: "/admin-users", icon: UserPlus, group: "store", superadminOnly: true },
   { name: "Activity Log", href: "/activity-log", icon: ScrollText, group: "store", hideFromUser: true },
   { name: "Query Tracker", href: "/queries", icon: MessageSquare, group: "tools" },
   { name: "PPT Builder", href: "/ppt-builder", icon: Presentation, group: "tools" },
