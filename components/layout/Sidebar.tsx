@@ -20,31 +20,64 @@ import {
   Images,
   UserPlus,
   ListTree,
+  ScrollText,
 } from "lucide-react";
+import { useAuthStore } from "@/store/authStore";
 import { cn } from "@/lib/utils";
 
 const menuItems = [
-  { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
-  { name: "Products", href: "/products", icon: Package },
-  { name: "Website Customers", href: "/users", icon: Users },
-  { name: "Store Orders", href: "/store-orders", icon: Store },
-  { name: "Home Page", href: "/home-page", icon: Home },
-  { name: "Category Banners", href: "/category-banners", icon: Images },
-  { name: "Dropdown Menu", href: "/nav-menu", icon: ListTree },
-  { name: "Create Admin Account", href: "/admin-users", icon: UserPlus },
-  { name: "Query Tracker", href: "/queries", icon: MessageSquare },
-  { name: "PPT Builder", href: "/ppt-builder", icon: Presentation },
-  { name: "Recommendations", href: "/recommendations", icon: Sparkles },
-  { name: "Courses", href: "/courses", icon: BookOpen },
-  { name: "Orders", href: "/orders", icon: ShoppingCart },
-  { name: "Events & Content", href: "/events", icon: Calendar },
-  { name: "Reports", href: "/reports", icon: BarChart3 },
-  { name: "Notifications", href: "/notifications", icon: Bell },
-  { name: "Settings", href: "/settings", icon: Settings },
+  { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard, group: "store" },
+  { name: "Products", href: "/products", icon: Package, group: "store" },
+  { name: "Website Customers", href: "/users", icon: Users, group: "store" },
+  { name: "Store Orders", href: "/store-orders", icon: Store, group: "store" },
+  { name: "Home Page", href: "/home-page", icon: Home, group: "store" },
+  { name: "Category Banners", href: "/category-banners", icon: Images, group: "store" },
+  { name: "Dropdown Menu", href: "/nav-menu", icon: ListTree, group: "store" },
+  { name: "Create Admin Account", href: "/admin-users", icon: UserPlus, group: "store", superadminOnly: true },
+  { name: "Activity Log", href: "/activity-log", icon: ScrollText, group: "store", hideFromUser: true },
+  { name: "Query Tracker", href: "/queries", icon: MessageSquare, group: "tools" },
+  { name: "PPT Builder", href: "/ppt-builder", icon: Presentation, group: "tools" },
+  { name: "Recommendations", href: "/recommendations", icon: Sparkles, group: "tools" },
+  { name: "Courses", href: "/courses", icon: BookOpen, group: "tools" },
+  { name: "Orders", href: "/orders", icon: ShoppingCart, group: "tools" },
+  { name: "Events & Content", href: "/events", icon: Calendar, group: "tools" },
+  { name: "Reports", href: "/reports", icon: BarChart3, group: "tools" },
+  { name: "Notifications", href: "/notifications", icon: Bell, group: "tools" },
+  { name: "Settings", href: "/settings", icon: Settings, group: "tools" },
 ];
 
 export default function Sidebar() {
   const pathname = usePathname();
+  const role = useAuthStore((state) => state.user?.role);
+  const items = menuItems.filter((item) => {
+    if ("superadminOnly" in item && item.superadminOnly) return role === "superadmin";
+    if ("hideFromUser" in item && item.hideFromUser) return role !== "user";
+    return true;
+  });
+  const storeItems = items.filter((item) => item.group === "store");
+  const toolItems = items.filter((item) => item.group === "tools");
+
+  const renderItem = (item: (typeof menuItems)[number]) => {
+    const Icon = item.icon;
+    const path = pathname || "";
+    const isActive = path === item.href || path.startsWith(`${item.href}/`);
+    return (
+      <Link
+        key={item.href}
+        href={item.href}
+        prefetch
+        className={cn(
+          "flex items-center gap-3 px-4 py-2.5 rounded-lg transition-colors",
+          isActive
+            ? "bg-gradient-to-r from-spiritual-purple to-spiritual-darkPurple text-white shadow-md"
+            : "text-gray-700 hover:bg-spiritual-lightGold",
+        )}
+      >
+        <Icon className="w-5 h-5 shrink-0" />
+        <span className="font-medium text-sm">{item.name}</span>
+      </Link>
+    );
+  };
 
   return (
     <aside className="w-64 bg-white shadow-lg h-screen fixed left-0 top-0 overflow-y-auto">
@@ -57,52 +90,12 @@ export default function Sidebar() {
         <p className="px-4 pb-1 pt-1 text-[10px] font-semibold uppercase tracking-wider text-gray-400">
           Website store
         </p>
-        {menuItems.slice(0, 8).map((item) => {
-          const Icon = item.icon;
-          const path = pathname || "";
-          const isActive = path === item.href || path.startsWith(`${item.href}/`);
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              prefetch
-              className={cn(
-                "flex items-center gap-3 px-4 py-2.5 rounded-lg transition-colors",
-                isActive
-                  ? "bg-gradient-to-r from-spiritual-purple to-spiritual-darkPurple text-white shadow-md"
-                  : "text-gray-700 hover:bg-spiritual-lightGold",
-              )}
-            >
-              <Icon className="w-5 h-5 shrink-0" />
-              <span className="font-medium text-sm">{item.name}</span>
-            </Link>
-          );
-        })}
+        {storeItems.map(renderItem)}
 
         <p className="px-4 pb-1 pt-4 text-[10px] font-semibold uppercase tracking-wider text-gray-400">
           Other tools
         </p>
-        {menuItems.slice(8).map((item) => {
-          const Icon = item.icon;
-          const path = pathname || "";
-          const isActive = path === item.href || path.startsWith(`${item.href}/`);
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              prefetch
-              className={cn(
-                "flex items-center gap-3 px-4 py-2.5 rounded-lg transition-colors",
-                isActive
-                  ? "bg-gradient-to-r from-spiritual-purple to-spiritual-darkPurple text-white shadow-md"
-                  : "text-gray-700 hover:bg-spiritual-lightGold",
-              )}
-            >
-              <Icon className="w-5 h-5 shrink-0" />
-              <span className="font-medium text-sm">{item.name}</span>
-            </Link>
-          );
-        })}
+        {toolItems.map(renderItem)}
       </nav>
     </aside>
   );

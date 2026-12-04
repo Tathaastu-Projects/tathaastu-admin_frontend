@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { useAuthStore } from "@/store/authStore";
+import { isSessionExpired, useAuthStore } from "@/store/authStore";
 
 export default function LoginPage() {
   const [email, setEmail] = useState("");
@@ -11,6 +11,22 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const router = useRouter();
   const login = useAuthStore((state) => state.login);
+
+  useEffect(() => {
+    const resume = () => {
+      const { isAuthenticated, token, logout } = useAuthStore.getState();
+      if (token && isSessionExpired(token)) {
+        logout();
+        return;
+      }
+      if (isAuthenticated && token) router.replace("/dashboard");
+    };
+    if (useAuthStore.persist.hasHydrated()) {
+      resume();
+      return;
+    }
+    return useAuthStore.persist.onFinishHydration(resume);
+  }, [router]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

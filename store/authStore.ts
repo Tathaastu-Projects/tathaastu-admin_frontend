@@ -9,6 +9,28 @@ export type AdminUser = {
   isDefault?: boolean;
 };
 
+export function sessionExpiresAt(token: string | null): number | null {
+  if (!token) return null;
+  const part = token.split(".")[1];
+  if (!part) return null;
+  try {
+    const base64 = part.replace(/-/g, "+").replace(/_/g, "/");
+    const padded = base64 + "=".repeat((4 - (base64.length % 4)) % 4);
+    const json = JSON.parse(atob(padded));
+    const exp = Number(json?.exp);
+    if (!Number.isFinite(exp)) return null;
+    return exp * 1000;
+  } catch {
+    return null;
+  }
+}
+
+export function isSessionExpired(token: string | null): boolean {
+  const expiresAt = sessionExpiresAt(token);
+  if (expiresAt == null) return true;
+  return Date.now() >= expiresAt;
+}
+
 interface AuthState {
   isAuthenticated: boolean;
   token: string | null;

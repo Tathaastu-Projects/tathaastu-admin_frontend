@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { useAuthStore } from "@/store/authStore";
+import { isSessionExpired, sessionExpiresAt, useAuthStore } from "@/store/authStore";
 import Sidebar from "./Sidebar";
 import TopNavbar from "./TopNavbar";
 import Footer from "./Footer";
@@ -15,12 +15,69 @@ export default function DashboardLayout({
   const router = useRouter();
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const token = useAuthStore((state) => state.token);
+  const setSession = useAuthStore((state) => state.setSession);
   const logout = useAuthStore((state) => state.logout);
   const [hydrated, setHydrated] = useState(false);
 
   useEffect(() => {
-    setHydrated(true);
+    // Wait until the saved login is read back. A hard refresh starts with an empty
+    // session, and redirecting before that read finishes sends the user to login.
+    if (useAuthStore.persist.hasHydrated()) {
+      setHydrated(true);
+      return;
+    }
+    return useAuthStore.persist.onFinishHydration(() => setHydrated(true));
   }, []);
+
+  useEffect(() => {
+    if (!hydrated || !token) return;
+    let cancelled = false;
+    void (async () => {
+      try {
+        const response = await fetch("/api/auth/me", {
+          headers: { Authorization: `Bearer ${token}` },
+          cache: "no-store",
+        });
+        const payload = await response.json().catch(() => null);
+        if (cancelled) return;
+        if (response.status === 401 || isSessionExpired(token)) {
+          logout();
+          router.replace("/login");
+          return;
+        }
+        const me = payload?.data;
+        if (!response.ok || !me?.email) return;
+        setSession(token, {
+          id: me.id,
+          name: me.name || "Admin",
+          email: me.email,
+          role: me.role || "admin",
+          isDefault: Boolean(me.isDefault),
+        });
+      } catch {
+        /* keep the saved session */
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [hydrated, token, setSession, logout, router]);
+
+  useEffect(() => {
+    if (!hydrated || !token) return;
+    const expiresAt = sessionExpiresAt(token);
+    if (expiresAt == null || Date.now() >= expiresAt) {
+      logout();
+      router.replace("/login");
+      return;
+    }
+    const delay = Math.min(expiresAt - Date.now(), 2_147_483_647);
+    const timer = window.setTimeout(() => {
+      logout();
+      router.replace("/login");
+    }, delay);
+    return () => window.clearTimeout(timer);
+  }, [hydrated, token, logout, router]);
 
   useEffect(() => {
     if (!hydrated) return;

@@ -100,11 +100,14 @@ interface Product {
   contentSections?: {
     shopByRashi?: string;
     keyBenefits?: string;
+    whyToWear?: string;
     howToWear?: string;
+    dharanVidhi?: string;
     bestDayToWear?: string;
     productSpecification?: string;
     careInstructions?: string;
     packaging?: string;
+    shippingReturnPolicy?: string;
     returnExchange?: string;
   };
   boughtTogetherProductIds?: string[];
@@ -171,11 +174,14 @@ const emptyForm = {
   contentSections: {
     shopByRashi: "",
     keyBenefits: "",
+    whyToWear: "",
     howToWear: "",
+    dharanVidhi: "",
     bestDayToWear: "",
     productSpecification: "",
     careInstructions: "",
     packaging: "",
+    shippingReturnPolicy: "",
     returnExchange: "",
   },
   boughtTogetherIdsText: "",
@@ -305,6 +311,7 @@ function reorderFormImages(images: ProductImage[], fromIndex: number, toIndex: n
 
 export default function ProductsPage() {
   const user = useAuthStore((state) => state.user);
+  const token = useAuthStore((state) => state.token);
   const [products, setProducts] = useState<Product[]>([]);
   const [stats, setStats] = useState<Record<string, number>>({});
   const [meta, setMeta] = useState<{
@@ -357,6 +364,7 @@ export default function ProductsPage() {
         method: "POST",
         body: formData,
         headers: {
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
           "x-actor-name": user?.name || "Admin",
           "x-actor-email": user?.email || "",
         },
@@ -380,10 +388,11 @@ export default function ProductsPage() {
   const actorHeaders = useMemo(
     () => ({
       "Content-Type": "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
       "x-actor-name": user?.name || "Admin",
       "x-actor-email": user?.email || "",
     }),
-    [user]
+    [user, token]
   );
 
   const loadAll = async (pageOverride?: number) => {
@@ -537,11 +546,14 @@ export default function ProductsPage() {
       contentSections: {
         shopByRashi: product.contentSections?.shopByRashi || "",
         keyBenefits: product.contentSections?.keyBenefits || "",
+        whyToWear: product.contentSections?.whyToWear || "",
         howToWear: product.contentSections?.howToWear || "",
+        dharanVidhi: product.contentSections?.dharanVidhi || "",
         bestDayToWear: product.contentSections?.bestDayToWear || "",
         productSpecification: product.contentSections?.productSpecification || "",
         careInstructions: product.contentSections?.careInstructions || "",
         packaging: product.contentSections?.packaging || "",
+        shippingReturnPolicy: product.contentSections?.shippingReturnPolicy || "",
         returnExchange: product.contentSections?.returnExchange || "",
       },
       boughtTogetherIdsText: (product.boughtTogetherProductIds || []).join(", "),
@@ -1603,14 +1615,18 @@ export default function ProductsPage() {
                   <div className="rounded-2xl border border-stone-200 bg-stone-50/60 p-4">
                     <p className="text-sm font-semibold text-stone-800">Product page accordions</p>
                     <p className="mt-1 text-xs text-stone-500">
-                      Optional HTML/text blocks shown as drop-downs under Add to Cart.
+                      Same editor as Short description. Use bold, italic, bullets, or a paragraph.
+                      Empty sections stay hidden on the product page.
                     </p>
-                    <div className="mt-3 grid gap-3 md:grid-cols-2">
+                    <div className="mt-3 grid gap-4">
                       {(
                         [
+                          ["whyToWear", "Why to Wear?"],
+                          ["howToWear", "How to Wear?"],
+                          ["dharanVidhi", "Dharan Karne ki Vidhi"],
+                          ["shippingReturnPolicy", "Shipping & Return Policy"],
                           ["shopByRashi", "Shop by Rashi"],
                           ["keyBenefits", "Key Benefits"],
-                          ["howToWear", "How to Wear"],
                           ["bestDayToWear", "Best Day to Wear"],
                           ["productSpecification", "Product Specification"],
                           ["careInstructions", "Care Instructions"],
@@ -1618,24 +1634,20 @@ export default function ProductsPage() {
                           ["returnExchange", "Return & Exchange"],
                         ] as const
                       ).map(([key, label]) => (
-                        <label key={key} className="text-sm">
+                        <div key={key} className="text-sm">
                           <span className="mb-1 block font-medium text-stone-700">{label}</span>
-                          <textarea
-                            rows={3}
+                          <RichTextEditor
                             value={form.contentSections[key]}
-                            onChange={(e) =>
+                            onChange={(html) =>
                               setForm((prev) => ({
                                 ...prev,
-                                contentSections: {
-                                  ...prev.contentSections,
-                                  [key]: e.target.value,
-                                },
+                                contentSections: { ...prev.contentSections, [key]: html },
                               }))
                             }
-                            className="w-full rounded-xl border border-stone-200 px-3 py-2"
-                            placeholder={`${label} content`}
+                            placeholder={`${label} — bold, bullets, or a paragraph`}
+                            minHeight="5.5rem"
                           />
-                        </label>
+                        </div>
                       ))}
                     </div>
                   </div>
