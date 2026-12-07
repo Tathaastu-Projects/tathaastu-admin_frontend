@@ -12,7 +12,9 @@ import {
   Filter,
   ChevronLeft,
   ChevronRight,
+  Trash2,
 } from "lucide-react";
+import Link from "next/link";
 import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/store/authStore";
 
@@ -139,6 +141,7 @@ export default function StoreOrdersPage() {
   const [editPayment, setEditPayment] = useState<PaymentStatus>("pending");
   const [adminNote, setAdminNote] = useState("");
   const [toast, setToast] = useState("");
+  const [deleting, setDeleting] = useState(false);
 
   const showToast = (message: string) => {
     setToast(message);
@@ -146,6 +149,7 @@ export default function StoreOrdersPage() {
   };
 
   const token = useAuthStore((state) => state.token);
+  const isSuper = useAuthStore((state) => state.user?.role === "superadmin");
 
   const loadOrders = useCallback(async () => {
     setLoading(true);
@@ -288,6 +292,33 @@ export default function StoreOrdersPage() {
     }
   };
 
+  const moveToRecycleBin = async (order: StoreOrder) => {
+    if (!isSuper) return;
+    const ok = window.confirm(
+      `Move order ${order.orderNumber} to recycle bin?\n\nIt will leave this list. Super admin can restore or permanently empty it from Orders Recycle Bin.`,
+    );
+    if (!ok) return;
+
+    setDeleting(true);
+    try {
+      const response = await fetch(`/api/store/admin/orders/${order._id}`, {
+        method: "DELETE",
+        headers: adminHeaders(token),
+      });
+      const json = await response.json();
+      if (!response.ok || !json.success) {
+        throw new Error(json.message || "Failed to delete order");
+      }
+      setSelected(null);
+      showToast(json.message || "Moved to recycle bin");
+      await loadOrders();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Delete failed");
+    } finally {
+      setDeleting(false);
+    }
+  };
+
   return (
     <DashboardLayout>
       <div className="p-6 space-y-6">
@@ -303,6 +334,15 @@ export default function StoreOrdersPage() {
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
+            {isSuper ? (
+              <Link
+                href="/store-orders-recycle-bin"
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-rose-200 bg-rose-50 text-rose-900 hover:bg-rose-100 transition-colors"
+              >
+                <Trash2 className="w-4 h-4" />
+                Recycle Bin
+              </Link>
+            ) : null}
             <button
               type="button"
               onClick={() => reconcilePending()}
@@ -711,6 +751,17 @@ export default function StoreOrdersPage() {
                 >
                   {saving ? "Saving…" : "Save changes"}
                 </button>
+                {isSuper ? (
+                  <button
+                    type="button"
+                    disabled={deleting}
+                    onClick={() => moveToRecycleBin(selected)}
+                    className="w-full py-2.5 rounded-lg border border-rose-300 bg-rose-50 text-rose-800 font-medium hover:bg-rose-100 disabled:opacity-60 inline-flex items-center justify-center gap-2"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                    {deleting ? "Moving…" : "Delete → Recycle Bin"}
+                  </button>
+                ) : null}
               </section>
             </div>
           </div>

@@ -21,6 +21,7 @@ import {
   UserPlus,
   ListTree,
   ScrollText,
+  Trash2,
 } from "lucide-react";
 import { useAuthStore } from "@/store/authStore";
 import { cn } from "@/lib/utils";
@@ -30,6 +31,13 @@ const menuItems = [
   { name: "Products", href: "/products", icon: Package, group: "store" },
   { name: "Website Customers", href: "/users", icon: Users, group: "store" },
   { name: "Store Orders", href: "/store-orders", icon: Store, group: "store" },
+  {
+    name: "Orders Recycle Bin",
+    href: "/store-orders-recycle-bin",
+    icon: Trash2,
+    group: "store",
+    superadminOnly: true,
+  },
   { name: "Home Page", href: "/home-page", icon: Home, group: "store" },
   { name: "Category Banners", href: "/category-banners", icon: Images, group: "store" },
   { name: "Dropdown Menu", href: "/nav-menu", icon: ListTree, group: "store" },
