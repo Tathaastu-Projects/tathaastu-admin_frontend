@@ -28,7 +28,10 @@ npm run dev           # http://localhost:3003
 
 ## Auth
 
-Client-side Zustand bypass (`store/authStore.ts`) — no real admin JWT yet. Login is development bypass.
+Real admin JWT via `/api/auth/login` → Zustand persist in `localStorage` (`store/authStore.ts`).
+
+- Hard refresh must keep session (`skipHydration` + client rehydrate). See `brain/ADMIN_SESSION_PERSIST.md`.
+- Password change bumps `passwordVersion` → old tokens rejected → forced login.
 
 ## Couples to
 

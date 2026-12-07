@@ -19,20 +19,24 @@ export default function DashboardLayout({
   const logout = useAuthStore((state) => state.logout);
   const [hydrated, setHydrated] = useState(false);
 
+  // Client-only rehydrate so hard refresh keeps the saved login
   useEffect(() => {
-    // Wait until the saved login is read back. A hard refresh starts with an empty
-    // session, and redirecting before that read finishes sends the user to login.
-    if (useAuthStore.persist.hasHydrated()) {
-      setHydrated(true);
-      return;
-    }
-    return useAuthStore.persist.onFinishHydration(() => setHydrated(true));
+    let cancelled = false;
+    void (async () => {
+      await useAuthStore.persist.rehydrate();
+      if (!cancelled) setHydrated(true);
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
+  // Validate session with backend (password change / revoke → login)
   useEffect(() => {
     if (!hydrated || !token) return;
     let cancelled = false;
-    void (async () => {
+
+    const validate = async () => {
       try {
         const response = await fetch("/api/auth/me", {
           headers: { Authorization: `Bearer ${token}` },
@@ -40,13 +44,18 @@ export default function DashboardLayout({
         });
         const payload = await response.json().catch(() => null);
         if (cancelled) return;
-        if (response.status === 401 || isSessionExpired(token)) {
+
+        if (response.status === 401) {
           logout();
           router.replace("/login");
           return;
         }
+
+        // Network / 5xx: keep local session — do not force logout
+        if (!response.ok) return;
+
         const me = payload?.data;
-        if (!response.ok || !me?.email) return;
+        if (!me?.email) return;
         setSession(token, {
           id: me.id,
           name: me.name || "Admin",
@@ -55,38 +64,51 @@ export default function DashboardLayout({
           isDefault: Boolean(me.isDefault),
         });
       } catch {
-        /* keep the saved session */
+        /* keep the saved session on transient errors */
       }
-    })();
+    };
+
+    void validate();
+
+    const onFocus = () => {
+      void validate();
+    };
+    window.addEventListener("focus", onFocus);
+    const interval = window.setInterval(() => {
+      void validate();
+    }, 60_000);
+
     return () => {
       cancelled = true;
+      window.removeEventListener("focus", onFocus);
+      window.clearInterval(interval);
     };
   }, [hydrated, token, setSession, logout, router]);
 
+  // Only clear when JWT is truly past exp (not on decode quirks)
   useEffect(() => {
     if (!hydrated || !token) return;
-    const expiresAt = sessionExpiresAt(token);
-    if (expiresAt == null || Date.now() >= expiresAt) {
-      logout();
-      router.replace("/login");
-      return;
+    if (!isSessionExpired(token)) {
+      const expiresAt = sessionExpiresAt(token);
+      if (expiresAt == null) return;
+      const delay = Math.min(Math.max(expiresAt - Date.now(), 0), 2_147_483_647);
+      const timer = window.setTimeout(() => {
+        logout();
+        router.replace("/login");
+      }, delay);
+      return () => window.clearTimeout(timer);
     }
-    const delay = Math.min(expiresAt - Date.now(), 2_147_483_647);
-    const timer = window.setTimeout(() => {
-      logout();
-      router.replace("/login");
-    }, delay);
-    return () => window.clearTimeout(timer);
+    logout();
+    router.replace("/login");
   }, [hydrated, token, logout, router]);
 
   useEffect(() => {
     if (!hydrated) return;
-    // Real admin login requires a JWT — clear old mock sessions
-    if (!isAuthenticated || !token) {
-      if (isAuthenticated && !token) logout();
+    const session = useAuthStore.getState();
+    if (!session.isAuthenticated || !session.token) {
       router.replace("/login");
     }
-  }, [hydrated, isAuthenticated, token, logout, router]);
+  }, [hydrated, isAuthenticated, token, router]);
 
   if (!hydrated) {
     return (

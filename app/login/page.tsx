@@ -9,23 +9,26 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [hydrated, setHydrated] = useState(false);
   const router = useRouter();
   const login = useAuthStore((state) => state.login);
 
   useEffect(() => {
-    const resume = () => {
+    let cancelled = false;
+    void (async () => {
+      await useAuthStore.persist.rehydrate();
+      if (cancelled) return;
+      setHydrated(true);
       const { isAuthenticated, token, logout } = useAuthStore.getState();
       if (token && isSessionExpired(token)) {
         logout();
         return;
       }
       if (isAuthenticated && token) router.replace("/dashboard");
+    })();
+    return () => {
+      cancelled = true;
     };
-    if (useAuthStore.persist.hasHydrated()) {
-      resume();
-      return;
-    }
-    return useAuthStore.persist.onFinishHydration(resume);
   }, [router]);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -45,6 +48,14 @@ export default function LoginPage() {
       setLoading(false);
     }
   };
+
+  if (!hydrated) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-spiritual-purple via-spiritual-darkPurple to-spiritual-gold p-4">
+        <div className="rounded-xl bg-white/90 px-6 py-4 text-sm text-gray-600">Loading…</div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-spiritual-purple via-spiritual-darkPurple to-spiritual-gold p-4">

@@ -26,8 +26,10 @@ export function sessionExpiresAt(token: string | null): number | null {
 }
 
 export function isSessionExpired(token: string | null): boolean {
+  if (!token) return true;
   const expiresAt = sessionExpiresAt(token);
-  if (expiresAt == null) return true;
+  // If exp cannot be read, do NOT treat as expired — let /api/auth/me decide
+  if (expiresAt == null) return false;
   return Date.now() >= expiresAt;
 }
 
@@ -112,6 +114,8 @@ export const useAuthStore = create<AuthState>()(
     {
       name: "auth-storage",
       storage: createJSONStorage(() => localStorage),
+      // Prevent Next.js SSR empty state from wiping a saved login on hard refresh
+      skipHydration: true,
       partialize: (state) => ({
         isAuthenticated: state.isAuthenticated,
         token: state.token,
