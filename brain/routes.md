@@ -9,6 +9,7 @@ From `components/layout/Sidebar.tsx`:
 5. Products — `/products` ← store catalog source of truth
 6. Home Page — `/home-page` ← tabs: logo and banners, category frames, about, FAQs, and Karungali mala video/image
 7. Store Orders — `/store-orders` ← abhimantrit checkouts
+7a. Returns & Replacements — `/store-returns` ← customer return/replace requests from website account
 7b. Orders Recycle Bin — `/store-orders-recycle-bin` ← superadmin soft-deleted store orders (see `brain/STORE_ORDERS_RECYCLE_BIN.md`)
 8. Users — `/users` (mock)
 9. Courses — `/courses` (mock)

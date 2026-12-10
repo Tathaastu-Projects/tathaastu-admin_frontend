@@ -174,7 +174,7 @@ export function SeoSection() {
             value={current.metaTitle}
             onChange={(e) => updateField("metaTitle", e.target.value)}
             className="mt-1.5 w-full rounded-xl border border-stone-200 bg-white px-3 py-2.5 text-sm text-stone-900 outline-none focus:border-brand-maroon/40"
-            placeholder="Abhimantrit by Tathasstu | Energised Rudraksha & Gemstones."
+            placeholder="Siddhmantrit by Tathasstu | Energised Rudraksha & Gemstones."
           />
           <span className="mt-1 block text-[11px] text-stone-500">
             {current.metaTitle.length} characters · ideal ~50–60

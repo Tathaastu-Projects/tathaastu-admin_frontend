@@ -22,6 +22,7 @@ import {
   ListTree,
   ScrollText,
   Trash2,
+  RotateCcw,
 } from "lucide-react";
 import { useAuthStore } from "@/store/authStore";
 import { cn } from "@/lib/utils";
@@ -31,6 +32,12 @@ const menuItems = [
   { name: "Products", href: "/products", icon: Package, group: "store" },
   { name: "Website Customers", href: "/users", icon: Users, group: "store" },
   { name: "Store Orders", href: "/store-orders", icon: Store, group: "store" },
+  {
+    name: "Returns & Replacements",
+    href: "/store-returns",
+    icon: RotateCcw,
+    group: "store",
+  },
   {
     name: "Orders Recycle Bin",
     href: "/store-orders-recycle-bin",

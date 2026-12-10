@@ -282,7 +282,7 @@ export default function UsersManagementPage() {
           <div>
             <h1 className="text-3xl font-bold text-gray-800 mb-2">Website Customers</h1>
             <p className="text-gray-600 max-w-2xl">
-              Everyone who registers on the Abhimantrit website. Open a customer to see their
+              Everyone who registers on the Siddhmantrit website. Open a customer to see their
               current cart, wishlist, and every order (date, price, address, payment).
             </p>
           </div>

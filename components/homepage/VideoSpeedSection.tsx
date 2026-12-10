@@ -116,7 +116,7 @@ export function VideoSpeedSection() {
       setPreset(savedPreset);
       setRate(savedRate);
       setCustomRate(String(savedRate));
-      setSavedMsg("Video speed saved. Refresh the Abhimantrit website to apply.");
+      setSavedMsg("Video speed saved. Refresh the Siddhmantrit website to apply.");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to save");
     } finally {
@@ -137,7 +137,7 @@ export function VideoSpeedSection() {
         <div>
           <h3 className="font-serif text-xl font-semibold text-stone-900">Storefront video speed</h3>
           <p className="mt-1 text-sm text-stone-500">
-            Control how fast homepage videos play on Abhimantrit (hero, reels, about, testimonials, blog).
+            Control how fast homepage videos play on Siddhmantrit (hero, reels, about, testimonials, blog).
           </p>
         </div>
       </div>

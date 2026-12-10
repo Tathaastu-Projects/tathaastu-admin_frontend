@@ -18,7 +18,7 @@ type HowSection = {
 
 const EMPTY: HowSection = {
   enabled: true,
-  title: "How Abhimantrit",
+  title: "How Siddhmantrit",
   steps: [
     { id: "thoughtfully-sourced", title: "Thoughtfully Sourced", image: "" },
     { id: "cleansed-carefully", title: "Cleansed Carefully", image: "" },
@@ -55,7 +55,7 @@ export function HowAbhimantritSection() {
         data?: HowSection;
       }>(response);
       if (!response.ok || !payload.success || !payload.data) {
-        throw new Error(payload.message || "Failed to load How Abhimantrit");
+        throw new Error(payload.message || "Failed to load How Siddhmantrit");
       }
       const data = {
         ...EMPTY,
@@ -68,7 +68,7 @@ export function HowAbhimantritSection() {
       );
       setFiles({});
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load How Abhimantrit");
+      setError(err instanceof Error ? err.message : "Failed to load How Siddhmantrit");
     } finally {
       setLoading(false);
     }
@@ -164,7 +164,7 @@ export function HowAbhimantritSection() {
   };
 
   if (loading) {
-    return <p className="p-6 text-sm text-stone-500">Loading How Abhimantrit…</p>;
+    return <p className="p-6 text-sm text-stone-500">Loading How Siddhmantrit…</p>;
   }
 
   return (
@@ -174,7 +174,7 @@ export function HowAbhimantritSection() {
           <Sparkles className="h-4 w-4" />
         </span>
         <div>
-          <h3 className="font-serif text-xl font-semibold text-stone-900">How Abhimantrit</h3>
+          <h3 className="font-serif text-xl font-semibold text-stone-900">How Siddhmantrit</h3>
           <p className="mt-1 text-sm text-stone-500">
             Four circular images shown on the website after Explore Remedies in 3D. Upload a square
             circular graphic for each step.
@@ -200,7 +200,7 @@ export function HowAbhimantritSection() {
             value={form.title}
             onChange={(e) => setForm((prev) => ({ ...prev, title: e.target.value }))}
             className="mt-1 w-full rounded-xl border border-stone-200 px-3 py-2 text-sm"
-            placeholder="How Abhimantrit"
+            placeholder="How Siddhmantrit"
           />
         </label>
         <label className="inline-flex items-center gap-2 text-sm text-stone-700">

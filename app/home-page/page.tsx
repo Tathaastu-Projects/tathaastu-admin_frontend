@@ -38,7 +38,7 @@ const PORTIONS = [
     id: "portion-video-speed",
     number: "00b2",
     title: "Video speed (slow / fast)",
-    text: "Control playback speed for Abhimantrit homepage videos — slow, normal, fast, or very fast.",
+    text: "Control playback speed for Siddhmantrit homepage videos — slow, normal, fast, or very fast.",
   },
   {
     id: "portion-rashi-logos",
@@ -74,7 +74,7 @@ const PORTIONS = [
     id: "portion-about",
     number: "03",
     title: "About",
-    text: "The Abhimantrit paragraph and the four points. Paste an image or Drive video link, or upload a photo.",
+    text: "The Siddhmantrit paragraph and the four points. Paste an image or Drive video link, or upload a photo.",
   },
   {
     id: "portion-faqs",
@@ -121,7 +121,7 @@ const PORTIONS = [
   {
     id: "portion-how-abhimantrit",
     number: "11",
-    title: "How Abhimantrit",
+    title: "How Siddhmantrit",
     text: "Four circular images shown after Explore Remedies in 3D — Thoughtfully Sourced, Cleansed Carefully, Energised, Delivered.",
   },
 ];

@@ -1467,7 +1467,7 @@ export default function ProductsPage() {
                           ) : null}
                         </p>
                         <p className="mt-0.5 text-xs text-stone-500">
-                          Shown on Abhimantrit product page. Edit existing FAQs below, or delete any
+                          Shown on Siddhmantrit product page. Edit existing FAQs below, or delete any
                           row. Leave empty = FAQ section stays hidden.
                         </p>
                       </div>

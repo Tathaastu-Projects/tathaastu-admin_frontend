@@ -135,7 +135,7 @@ export function RashiLogosSection() {
         <div>
           <h3 className="font-serif text-xl font-semibold text-stone-900">Rashi bracelet logos</h3>
           <p className="mt-1 text-sm text-stone-500">
-            Upload the small zodiac logo shown next to each sign on the Abhimantrit Rashi Bracelets
+            Upload the small zodiac logo shown next to each sign on the Siddhmantrit Rashi Bracelets
             Collection strip (Mesh, Vrishabha, Mithun, …).
           </p>
         </div>

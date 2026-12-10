@@ -43,7 +43,7 @@ function categoryHref(slug: string) {
 }
 
 export function ScreenToSpaceSection() {
-  const [title, setTitle] = useState("Unlock Your Destiny With Abhimantrit Products");
+  const [title, setTitle] = useState("Unlock Your Destiny With Siddhmantrit Products");
   const [subtitle, setSubtitle] = useState("");
   const [isActive, setIsActive] = useState(true);
   const [items, setItems] = useState<ReelItem[]>([]);
@@ -62,7 +62,7 @@ export function ScreenToSpaceSection() {
         const sectionData = await parseApiJson(resSection);
         if (resSection.ok && sectionData.success && sectionData.data) {
           if (!cancelled) {
-            setTitle(sectionData.data.title || "Unlock Your Destiny With Abhimantrit Products");
+            setTitle(sectionData.data.title || "Unlock Your Destiny With Siddhmantrit Products");
             setSubtitle(sectionData.data.subtitle || "");
             setIsActive(sectionData.data.isActive !== false);
             setItems(
@@ -285,7 +285,7 @@ export function ScreenToSpaceSection() {
               type="text"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="Unlock Your Destiny With Abhimantrit Products"
+              placeholder="Unlock Your Destiny With Siddhmantrit Products"
               className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 text-sm text-stone-900 focus:border-brand-maroon focus:outline-none"
             />
           </div>
