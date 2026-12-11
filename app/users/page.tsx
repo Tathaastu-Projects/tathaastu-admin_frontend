@@ -7,6 +7,7 @@ import {
   Download,
   Ban,
   CheckCircle,
+  Trash2,
   RefreshCw,
   Eye,
   X,
@@ -205,6 +206,29 @@ export default function UsersManagementPage() {
       setError(err instanceof Error ? err.message : "Failed to load customer details");
     } finally {
       setDetailLoading(false);
+    }
+  };
+
+  const handleDeleteAccount = async (user: UserRow) => {
+    const label = user.name || user.email || user.mobile || "this customer";
+    const ok = window.confirm(
+      `Delete the account for ${label}? Their orders stay in admin. This cannot be undone.`,
+    );
+    if (!ok) return;
+    setSavingId(user.id);
+    setError("");
+    try {
+      const response = await fetch(`/api/users/${user.id}`, { method: "DELETE" });
+      const payload = await response.json();
+      if (!response.ok || !payload?.success) {
+        throw new Error(payload?.message || "Failed to delete account");
+      }
+      setUsers((prev) => prev.filter((row) => row.id !== user.id));
+      if (selected?.id === user.id) setSelected(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to delete account");
+    } finally {
+      setSavingId("");
     }
   };
 
@@ -445,6 +469,14 @@ export default function UsersManagementPage() {
                                 <CheckCircle className="w-3.5 h-3.5" /> Activate
                               </>
                             )}
+                          </button>
+                          <button
+                            type="button"
+                            disabled={savingId === user.id}
+                            onClick={() => void handleDeleteAccount(user)}
+                            className="inline-flex items-center gap-1 rounded-lg border border-rose-200 px-2.5 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-50"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" /> Delete
                           </button>
                         </div>
                       </td>

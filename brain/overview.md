@@ -17,7 +17,7 @@ npm run dev           # http://localhost:3003
 
 | Route | API |
 |-------|-----|
-| `/products` | `/api/products*` |
+| `/products` | `/api/products*` (includes per-product **A+ Content** modules) |
 | `/store-orders` | `/api/store/admin/orders*` |
 | `/queries`, `/ppt-builder` | `/api/queries*` |
 | `/recommendations` | `/api/remedies*` |

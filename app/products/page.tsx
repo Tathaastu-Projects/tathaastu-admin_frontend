@@ -50,6 +50,9 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import RichTextEditor from "@/components/RichTextEditor";
+import APlusModulesEditor, {
+  type APlusModule,
+} from "@/components/APlusModulesEditor";
 
 type ProductStatus = "draft" | "listed" | "unlisted";
 
@@ -110,6 +113,8 @@ interface Product {
     shippingReturnPolicy?: string;
     returnExchange?: string;
   };
+  /** Per-product A+ visual modules for the store product page */
+  aPlusModules?: APlusModule[];
   boughtTogetherProductIds?: string[];
   linkedRemedyId?: string | null;
   linkedRemedyName?: string;
@@ -184,6 +189,7 @@ const emptyForm = {
     shippingReturnPolicy: "",
     returnExchange: "",
   },
+  aPlusModules: [] as APlusModule[],
   boughtTogetherIdsText: "",
   linkedRemedyId: "",
   linkedRemedyName: "",
@@ -556,6 +562,12 @@ export default function ProductsPage() {
         shippingReturnPolicy: product.contentSections?.shippingReturnPolicy || "",
         returnExchange: product.contentSections?.returnExchange || "",
       },
+      aPlusModules: Array.isArray(product.aPlusModules)
+        ? product.aPlusModules.map((mod) => ({
+            ...mod,
+            imagePosition: mod.imagePosition === "right" ? "right" : "left",
+          }))
+        : [],
       boughtTogetherIdsText: (product.boughtTogetherProductIds || []).join(", "),
       linkedRemedyId: product.linkedRemedyId || "",
       linkedRemedyName: product.linkedRemedyName || "",
@@ -1611,6 +1623,12 @@ export default function ProductsPage() {
                       />
                     </label>
                   </div>
+
+                  <APlusModulesEditor
+                    value={form.aPlusModules}
+                    onChange={(aPlusModules) => setForm((prev) => ({ ...prev, aPlusModules }))}
+                    actorHeaders={actorHeaders}
+                  />
 
                   <div className="rounded-2xl border border-stone-200 bg-stone-50/60 p-4">
                     <p className="text-sm font-semibold text-stone-800">Product page accordions</p>
