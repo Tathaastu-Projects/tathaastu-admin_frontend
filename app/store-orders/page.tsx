@@ -60,7 +60,7 @@ interface StoreOrder {
   };
   items: OrderItem[];
   pricing: { subtotal: number; discount: number; shipping: number; total: number };
-  paymentMethod: "cod" | "online";
+  paymentMethod: "cod" | "online" | "wallet" | string;
   paymentStatus: PaymentStatus;
   status: OrderStatus;
   notes?: string;
@@ -68,6 +68,14 @@ interface StoreOrder {
   easebuzzTxnId?: string;
   easebuzzPaymentId?: string;
   easebuzzStatus?: string;
+  walletDebit?: {
+    entryId?: string;
+    reference?: string;
+    amount?: number;
+    availableBalanceAfterDebit?: number | null;
+    debitedAt?: string;
+  };
+  paidAt?: string;
   createdAt?: string;
   updatedAt?: string;
 }
@@ -326,7 +334,7 @@ export default function StoreOrdersPage() {
           <div>
             <h1 className="text-3xl font-bold text-gray-800 mb-2">Store Orders</h1>
             <p className="text-gray-600">
-              Manage COD / online orders from the public store. Product catalog is managed under{" "}
+              Manage COD / online / wallet orders from the public store. Product catalog is managed under{" "}
               <a href="/products" className="font-medium text-spiritual-darkPurple underline">
                 Products
               </a>
@@ -489,7 +497,11 @@ export default function StoreOrdersPage() {
                       </td>
                       <td className="px-5 py-4">
                         <div className="text-xs uppercase tracking-wide text-gray-500 mb-1">
-                          {order.paymentMethod}
+                          {order.paymentMethod === "wallet"
+                            ? "wallet"
+                            : order.paymentMethod === "online"
+                              ? "online"
+                              : order.paymentMethod || "cod"}
                         </div>
                         <span
                           className={cn(
@@ -694,6 +706,36 @@ export default function StoreOrdersPage() {
                       <RefreshCw className={cn("w-4 h-4", syncing && "animate-spin")} />
                       {syncing ? "Syncing…" : "Sync from Easebuzz"}
                     </button>
+                  ) : null}
+                </section>
+              ) : null}
+
+              {selected.paymentMethod === "wallet" ? (
+                <section className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 space-y-2">
+                  <h3 className="font-semibold text-emerald-900">Wallet payment</h3>
+                  <p className="text-sm text-emerald-900">
+                    Status: <strong>{selected.paymentStatus}</strong>
+                    {selected.paidAt ? ` · Paid ${formatDate(selected.paidAt)}` : ""}
+                  </p>
+                  {selected.walletDebit?.amount != null ? (
+                    <p className="text-sm text-emerald-900">
+                      Debited: <strong>{money(selected.walletDebit.amount)}</strong>
+                    </p>
+                  ) : null}
+                  {selected.walletDebit?.availableBalanceAfterDebit != null ? (
+                    <p className="text-xs text-emerald-800">
+                      Balance after debit: {money(selected.walletDebit.availableBalanceAfterDebit)}
+                    </p>
+                  ) : null}
+                  {selected.walletDebit?.reference ? (
+                    <p className="text-xs text-emerald-800 break-all">
+                      Ref: {selected.walletDebit.reference}
+                    </p>
+                  ) : null}
+                  {selected.walletDebit?.entryId ? (
+                    <p className="text-xs text-emerald-800 break-all">
+                      Entry: {selected.walletDebit.entryId}
+                    </p>
                   ) : null}
                 </section>
               ) : null}
