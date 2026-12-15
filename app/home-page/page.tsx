@@ -18,6 +18,7 @@ import { HomeHeroVideoSection } from "@/components/homepage/HomeHeroVideoSection
 import { Remedies3dPricesSection } from "@/components/homepage/Remedies3dPricesSection";
 import { VideoSpeedSection } from "@/components/homepage/VideoSpeedSection";
 import { RashiLogosSection } from "@/components/homepage/RashiLogosSection";
+import { IntentionIconsSection } from "@/components/homepage/IntentionIconsSection";
 import { HowAbhimantritSection } from "@/components/homepage/HowAbhimantritSection";
 import { Home } from "lucide-react";
 
@@ -45,6 +46,12 @@ const PORTIONS = [
     number: "00b3",
     title: "Rashi bracelet logos",
     text: "Upload the zodiac logo for each Rashi Bracelets Collection card (Mesh, Vrishabha, Mithun, …).",
+  },
+  {
+    id: "portion-intention-icons",
+    number: "00b4",
+    title: "Shop by Intention icons",
+    text: "Upload the circular icon for each intention card (Peace, Wealth, Health, …). Empty = first letter.",
   },
   {
     id: "portion-hero-video",
@@ -131,6 +138,7 @@ const PANELS: Record<string, ReactNode> = {
   "portion-header-bar": <HeaderBarSection />,
   "portion-video-speed": <VideoSpeedSection />,
   "portion-rashi-logos": <RashiLogosSection />,
+  "portion-intention-icons": <IntentionIconsSection />,
   "portion-hero-video": <HomeHeroVideoSection />,
   "portion-hero-ticker": <HeroTickerSection />,
   "portion-banners": <HomeBannersSection />,
