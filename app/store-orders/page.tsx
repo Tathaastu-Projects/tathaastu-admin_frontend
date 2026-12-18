@@ -58,6 +58,17 @@ interface StoreOrder {
     pincode: string;
     country?: string;
   };
+  shipping?: {
+    carrier?: string;
+    waybill?: string;
+    trackingUrl?: string;
+    carrierStatus?: string;
+    carrierLocation?: string;
+    expectedDelivery?: string | null;
+    lastSyncedAt?: string;
+    pickupName?: string;
+    paymentMode?: string;
+  };
   items: OrderItem[];
   pricing: { subtotal: number; discount: number; shipping: number; total: number };
   paymentMethod: "cod" | "online" | "wallet" | string;
@@ -65,6 +76,12 @@ interface StoreOrder {
   status: OrderStatus;
   notes?: string;
   adminNote?: string;
+  cancelledAt?: string | null;
+  cancelledBy?: string;
+  cancellationReason?: string;
+  cancellationNotes?: string;
+  refundStatus?: string;
+  needsManualReview?: boolean;
   easebuzzTxnId?: string;
   easebuzzPaymentId?: string;
   easebuzzStatus?: string;
@@ -150,6 +167,17 @@ export default function StoreOrdersPage() {
   const [adminNote, setAdminNote] = useState("");
   const [toast, setToast] = useState("");
   const [deleting, setDeleting] = useState(false);
+  const [delhiveryBusy, setDelhiveryBusy] = useState<"create" | "sync" | "cancel" | null>(null);
+  const [delhiveryCfg, setDelhiveryCfg] = useState<{
+    configured?: boolean;
+    pickupNameSet?: boolean;
+    originPinSet?: boolean;
+    pickupName?: string;
+    originPin?: string;
+    accountCodEnabled?: boolean;
+    accountClientName?: string;
+    shipCodAsPrepaid?: boolean;
+  } | null>(null);
 
   const showToast = (message: string) => {
     setToast(message);
@@ -158,6 +186,27 @@ export default function StoreOrdersPage() {
 
   const token = useAuthStore((state) => state.token);
   const isSuper = useAuthStore((state) => state.user?.role === "superadmin");
+
+  useEffect(() => {
+    if (!token) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const response = await fetch(`/api/store/admin/delhivery/config`, {
+          headers: adminHeaders(token),
+        });
+        const json = await response.json();
+        if (!cancelled && response.ok && json.success) {
+          setDelhiveryCfg(json.data || null);
+        }
+      } catch {
+        /* optional */
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [token]);
 
   const loadOrders = useCallback(async () => {
     setLoading(true);
@@ -297,6 +346,110 @@ export default function StoreOrdersPage() {
       showToast(err instanceof Error ? err.message : "Reconcile failed");
     } finally {
       setReconciling(false);
+    }
+  };
+
+  const applyOrderUpdate = (order: StoreOrder) => {
+    setSelected(order);
+    setEditStatus(order.status);
+    setEditPayment(order.paymentStatus);
+    setAdminNote(order.adminNote || "");
+  };
+
+  const createDelhiveryShipment = async (asPrepaid = false) => {
+    if (!selected) return;
+    if (!delhiveryCfg?.pickupNameSet) {
+      showToast("Set DELHIVERY_PICKUP_NAME in backend .env (exact warehouse name from Delhivery One)");
+      return;
+    }
+    const isCod = selected.paymentMethod === "cod";
+    const unpaidCod = isCod && selected.paymentStatus !== "paid";
+    if (isCod && delhiveryCfg?.accountCodEnabled === false && unpaidCod) {
+      showToast(
+        "Delhivery COD is not enabled on THRIVELABS C2C. Ask Delhivery to enable COD — unpaid COD cannot ship as Prepaid (boy won’t collect cash).",
+      );
+      return;
+    }
+    if (
+      isCod &&
+      delhiveryCfg?.accountCodEnabled === false &&
+      !asPrepaid &&
+      selected.paymentStatus === "paid"
+    ) {
+      const ok = window.confirm(
+        "Delhivery COD is not enabled.\n\nPayment is already marked paid — ship as Prepaid on Delhivery?",
+      );
+      if (!ok) return;
+      asPrepaid = true;
+    }
+    setDelhiveryBusy("create");
+    try {
+      const response = await fetch(`/api/store/admin/orders/${selected._id}/delhivery/create`, {
+        method: "POST",
+        headers: adminHeaders(token, true),
+        body: JSON.stringify({ asPrepaid: Boolean(asPrepaid) }),
+      });
+      const json = await response.json();
+      if (!response.ok || !json.success) {
+        throw new Error(json.message || "Failed to create shipment");
+      }
+      if (json.data) applyOrderUpdate(json.data);
+      showToast(json.warning || json.message || "Shipment created");
+      await loadOrders();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Create shipment failed");
+    } finally {
+      setDelhiveryBusy(null);
+    }
+  };
+
+  const syncDelhiveryTracking = async () => {
+    if (!selected) return;
+    setDelhiveryBusy("sync");
+    try {
+      const response = await fetch(`/api/store/admin/orders/${selected._id}/delhivery/sync`, {
+        method: "POST",
+        headers: adminHeaders(token),
+      });
+      const json = await response.json();
+      if (!response.ok || !json.success) {
+        throw new Error(json.message || "Failed to sync tracking");
+      }
+      if (json.data) applyOrderUpdate(json.data);
+      showToast(json.message || "Tracking synced");
+      await loadOrders();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Sync tracking failed");
+    } finally {
+      setDelhiveryBusy(null);
+    }
+  };
+
+  const cancelDelhiveryShipment = async () => {
+    if (!selected) return;
+    const ok = window.confirm(
+      selected.shipping?.waybill
+        ? `Cancel Delhivery shipment ${selected.shipping.waybill} and mark order cancelled?`
+        : "Cancel this order locally?",
+    );
+    if (!ok) return;
+    setDelhiveryBusy("cancel");
+    try {
+      const response = await fetch(`/api/store/admin/orders/${selected._id}/delhivery/cancel`, {
+        method: "POST",
+        headers: adminHeaders(token),
+      });
+      const json = await response.json();
+      if (!response.ok || !json.success) {
+        throw new Error(json.message || "Failed to cancel shipment");
+      }
+      if (json.data) applyOrderUpdate(json.data);
+      showToast(json.message || "Shipment cancelled");
+      await loadOrders();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Cancel failed");
+    } finally {
+      setDelhiveryBusy(null);
     }
   };
 
@@ -681,6 +834,37 @@ export default function StoreOrdersPage() {
                 </section>
               ) : null}
 
+              {selected.status === "cancelled" ? (
+                <section className="rounded-xl border border-rose-200 bg-rose-50 p-4 space-y-1.5">
+                  <h3 className="font-semibold text-rose-900">Cancellation details</h3>
+                  <p className="text-sm text-rose-800">
+                    Cancelled
+                    {selected.cancelledBy ? ` by ${selected.cancelledBy}` : ""}
+                    {selected.cancelledAt ? ` on ${formatDate(selected.cancelledAt)}` : ""}
+                  </p>
+                  {selected.cancellationReason ? (
+                    <p className="text-sm text-rose-900">
+                      <strong>Reason:</strong> {selected.cancellationReason}
+                    </p>
+                  ) : null}
+                  {selected.cancellationNotes ? (
+                    <p className="text-xs text-rose-800">
+                      <strong>Notes:</strong> {selected.cancellationNotes}
+                    </p>
+                  ) : null}
+                  {selected.refundStatus ? (
+                    <p className="text-xs text-rose-800 capitalize">
+                      <strong>Refund status:</strong> {selected.refundStatus}
+                    </p>
+                  ) : null}
+                  {selected.needsManualReview ? (
+                    <p className="text-xs font-semibold text-rose-900">
+                      Needs manual review (check carrier intercept / refund).
+                    </p>
+                  ) : null}
+                </section>
+              ) : null}
+
               {selected.paymentMethod === "online" ? (
                 <section className="rounded-xl border border-sky-200 bg-sky-50 p-4 space-y-2">
                   <h3 className="font-semibold text-sky-900">Easebuzz payment</h3>
@@ -709,6 +893,122 @@ export default function StoreOrdersPage() {
                   ) : null}
                 </section>
               ) : null}
+
+              <section className="rounded-xl border border-violet-200 bg-violet-50 p-4 space-y-3">
+                <h3 className="font-semibold text-violet-900">Delhivery shipping</h3>
+                {delhiveryCfg && !delhiveryCfg.configured ? (
+                  <p className="text-xs text-violet-800">
+                    Delhivery token not configured on backend.
+                  </p>
+                ) : null}
+                {delhiveryCfg?.configured && !delhiveryCfg.pickupNameSet ? (
+                  <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2 py-1.5">
+                    Set <code className="font-mono">DELHIVERY_PICKUP_NAME</code> (exact warehouse
+                    name from Delhivery One) before creating shipments.
+                  </p>
+                ) : null}
+                {delhiveryCfg?.configured && delhiveryCfg.accountCodEnabled === false ? (
+                  <p className="text-xs text-amber-900 bg-amber-50 border border-amber-200 rounded-lg px-2 py-1.5">
+                    Delhivery COD is <strong>not enabled</strong>
+                    {delhiveryCfg.accountClientName
+                      ? ` on ${delhiveryCfg.accountClientName}`
+                      : ""}
+                    . Website can still take COD orders (≤ ₹1500), but Delhivery One will only
+                    accept <strong>Prepaid</strong> until your BD enables COD. Contact Delhivery
+                    support for client <strong>THRIVELABS C2C</strong>.
+                  </p>
+                ) : null}
+                <p className="text-xs text-violet-900">
+                  Order payment:{" "}
+                  <strong className="uppercase">{selected.paymentMethod || "—"}</strong>
+                  {selected.paymentStatus ? ` · ${selected.paymentStatus}` : ""}
+                  {selected.shipping?.paymentMode ? (
+                    <>
+                      {" "}
+                      · Delhivery AWB: <strong>{selected.shipping.paymentMode}</strong>
+                    </>
+                  ) : null}
+                </p>
+                {selected.paymentMethod === "cod" &&
+                selected.shipping?.paymentMode &&
+                /pre-?paid/i.test(selected.shipping.paymentMode) ? (
+                  <p className="text-xs text-rose-800 bg-rose-50 border border-rose-200 rounded-lg px-2 py-1.5">
+                    Mismatch: store order is COD but AWB was created as Prepaid (Delhivery COD
+                    disabled). Cancel AWB after Delhivery enables COD, then create shipment again.
+                  </p>
+                ) : null}
+                {selected.shipping?.waybill ? (
+                  <div className="space-y-1 text-sm text-violet-950">
+                    <p>
+                      AWB: <strong className="font-mono">{selected.shipping.waybill}</strong>
+                    </p>
+                    <p>
+                      Carrier status:{" "}
+                      <strong>{selected.shipping.carrierStatus || "—"}</strong>
+                    </p>
+                    {selected.shipping.carrierLocation ? (
+                      <p className="text-xs text-violet-800">
+                        Location: {selected.shipping.carrierLocation}
+                      </p>
+                    ) : null}
+                    {selected.shipping.trackingUrl ? (
+                      <a
+                        href={selected.shipping.trackingUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-block text-xs font-medium text-violet-700 underline"
+                      >
+                        Open Delhivery tracking
+                      </a>
+                    ) : null}
+                    {selected.shipping.lastSyncedAt ? (
+                      <p className="text-[11px] text-violet-700">
+                        Last sync {formatDate(selected.shipping.lastSyncedAt)}
+                      </p>
+                    ) : null}
+                  </div>
+                ) : (
+                  <p className="text-sm text-violet-900">
+                    No AWB yet. Create a Delhivery shipment after packing.
+                  </p>
+                )}
+                <div className="flex flex-wrap gap-2">
+                  {!selected.shipping?.waybill && selected.status !== "cancelled" ? (
+                    <button
+                      type="button"
+                      disabled={delhiveryBusy !== null || !delhiveryCfg?.configured}
+                      onClick={createDelhiveryShipment}
+                      className="inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-violet-700 text-white text-sm font-medium disabled:opacity-60"
+                    >
+                      <Package className="w-4 h-4" />
+                      {delhiveryBusy === "create" ? "Creating…" : "Create Delhivery shipment"}
+                    </button>
+                  ) : null}
+                  {selected.shipping?.waybill && selected.status !== "cancelled" ? (
+                    <button
+                      type="button"
+                      disabled={delhiveryBusy !== null}
+                      onClick={syncDelhiveryTracking}
+                      className="inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-violet-700 text-white text-sm font-medium disabled:opacity-60"
+                    >
+                      <RefreshCw
+                        className={cn("w-4 h-4", delhiveryBusy === "sync" && "animate-spin")}
+                      />
+                      {delhiveryBusy === "sync" ? "Syncing…" : "Sync tracking"}
+                    </button>
+                  ) : null}
+                  {selected.status !== "cancelled" && selected.status !== "delivered" ? (
+                    <button
+                      type="button"
+                      disabled={delhiveryBusy !== null}
+                      onClick={cancelDelhiveryShipment}
+                      className="inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-rose-300 bg-white text-rose-800 text-sm font-medium disabled:opacity-60"
+                    >
+                      {delhiveryBusy === "cancel" ? "Cancelling…" : "Cancel with Delhivery"}
+                    </button>
+                  ) : null}
+                </div>
+              </section>
 
               {selected.paymentMethod === "wallet" ? (
                 <section className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 space-y-2">
