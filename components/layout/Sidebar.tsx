@@ -46,6 +46,7 @@ const menuItems = [
     superadminOnly: true,
   },
   { name: "Home Page", href: "/home-page", icon: Home, group: "store" },
+  { name: "Blogs", href: "/blogs", icon: BookOpen, group: "store" },
   { name: "Category Banners", href: "/category-banners", icon: Images, group: "store" },
   { name: "Dropdown Menu", href: "/nav-menu", icon: ListTree, group: "store" },
   { name: "Create Admin Account", href: "/admin-users", icon: UserPlus, group: "store", superadminOnly: true },

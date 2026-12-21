@@ -161,6 +161,7 @@ export default function StoreOrdersPage() {
   const [detailLoading, setDetailLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [syncing, setSyncing] = useState(false);
+  const [refunding, setRefunding] = useState(false);
   const [reconciling, setReconciling] = useState(false);
   const [editStatus, setEditStatus] = useState<OrderStatus>("placed");
   const [editPayment, setEditPayment] = useState<PaymentStatus>("pending");
@@ -323,6 +324,36 @@ export default function StoreOrdersPage() {
       showToast(err instanceof Error ? err.message : "Sync failed");
     } finally {
       setSyncing(false);
+    }
+  };
+
+  const triggerEasebuzzRefund = async () => {
+    if (!selected) return;
+    if (
+      !window.confirm(
+        `Initiate Easebuzz refund for ${selected.orderNumber} (${money(selected.pricing?.total)})?`,
+      )
+    ) {
+      return;
+    }
+    setRefunding(true);
+    try {
+      const response = await fetch(`/api/store/admin/payments/refund`, {
+        method: "POST",
+        headers: adminHeaders(token, true),
+        body: JSON.stringify({ orderId: selected._id, cancelOrder: true }),
+      });
+      const json = await response.json();
+      if (!response.ok || !json.success) {
+        throw new Error(json.message || "Easebuzz refund failed");
+      }
+      showToast(json.message || "Refund initiated via Easebuzz");
+      await openDetail(selected);
+      await loadOrders();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Refund failed");
+    } finally {
+      setRefunding(false);
     }
   };
 
@@ -889,6 +920,16 @@ export default function StoreOrdersPage() {
                     >
                       <RefreshCw className={cn("w-4 h-4", syncing && "animate-spin")} />
                       {syncing ? "Syncing…" : "Sync from Easebuzz"}
+                    </button>
+                  ) : null}
+                  {selected.paymentStatus === "paid" && selected.refundStatus !== "refunded" ? (
+                    <button
+                      type="button"
+                      disabled={refunding}
+                      onClick={triggerEasebuzzRefund}
+                      className="mt-1 inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-rose-700 text-white text-sm font-medium disabled:opacity-60"
+                    >
+                      {refunding ? "Refunding…" : "Refund via Easebuzz"}
                     </button>
                   ) : null}
                 </section>

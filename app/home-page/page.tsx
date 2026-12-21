@@ -111,7 +111,7 @@ const PORTIONS = [
     id: "portion-blog",
     number: "08",
     title: "Blog",
-    text: "The photos and videos on Read From Our Blog. Paste a link or upload a photo.",
+    text: "Homepage Blog cards. Write the full article, headings, and body from Admin → Blogs.",
   },
   {
     id: "portion-category-banners",

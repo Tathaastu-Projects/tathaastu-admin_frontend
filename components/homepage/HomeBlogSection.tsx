@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { BookOpen, Plus, Trash2 } from "lucide-react";
 import { parseApiJson } from "@/lib/parseApiJson";
 
@@ -207,10 +208,12 @@ export function HomeBlogSection() {
         </div>
         <h2 className="font-serif text-3xl font-semibold text-brand-deepMaroon">Read From Our Blog</h2>
         <p className="mt-2 max-w-2xl text-sm text-stone-600">
-          Upload photos and videos from your computer (max ~120&nbsp;MB). Videos are compressed on
-          the server to reduce size while keeping quality — same as About / Karungali. Files save
-          under <code className="rounded bg-stone-100 px-1">/uploads/blogs/</code>. Live or Drive
-          URLs are not used. A video plays on a loop on the storefront Journal section.
+          These cards control homepage photos and videos. To write a full article with headings,
+          paragraphs, lists, images, and videos, open{" "}
+          <Link href="/blogs" className="font-semibold text-brand-maroon underline">
+            Admin → Blogs
+          </Link>
+          . Files save under <code className="rounded bg-stone-100 px-1">/uploads/blogs/</code>.
         </p>
       </div>
 
