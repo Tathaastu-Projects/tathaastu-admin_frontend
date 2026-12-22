@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import DashboardLayout from "@/components/layout/DashboardLayout";
 import { BlogRichTextEditor } from "@/components/blogs/BlogRichTextEditor";
 import { parseApiJson } from "@/lib/parseApiJson";
@@ -44,40 +44,110 @@ function mediaSrc(url?: string) {
   return "";
 }
 
+function slugify(value: string) {
+  return String(value || "")
+    .toLowerCase()
+    .trim()
+    .replace(/['’]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/(^-|-$)/g, "");
+}
+
 export default function BlogsAdminPage() {
   const [posts, setPosts] = useState<BlogPost[]>([]);
   const [activeId, setActiveId] = useState("");
   const [draft, setDraft] = useState<BlogPost>(EMPTY);
   const [loading, setLoading] = useState(true);
+  const [loadingArticle, setLoadingArticle] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [saved, setSaved] = useState("");
   const [coverFile, setCoverFile] = useState<File | null>(null);
   const [videoFile, setVideoFile] = useState<File | null>(null);
+  const [coverPreviewUrl, setCoverPreviewUrl] = useState("");
+  const [videoPreviewUrl, setVideoPreviewUrl] = useState("");
+  const coverInputRef = useRef<HTMLInputElement>(null);
+  const videoInputRef = useRef<HTMLInputElement>(null);
+  const fullPostCacheRef = useRef<Map<string, BlogPost>>(new Map());
+  const selectSeqRef = useRef(0);
+
+  useEffect(() => {
+    if (!coverFile) {
+      setCoverPreviewUrl("");
+      return;
+    }
+    const url = URL.createObjectURL(coverFile);
+    setCoverPreviewUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [coverFile]);
+
+  useEffect(() => {
+    if (!videoFile) {
+      setVideoPreviewUrl("");
+      return;
+    }
+    const url = URL.createObjectURL(videoFile);
+    setVideoPreviewUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [videoFile]);
 
   const active = useMemo(
     () => posts.find((post) => post._id === activeId) || null,
     [posts, activeId],
   );
 
+  function applyDraft(post: BlogPost) {
+    setDraft({
+      ...EMPTY,
+      ...post,
+      tags: post.tags?.length ? post.tags : ["Journal"],
+      seo: post.seo || { metaTitle: "", metaDescription: "" },
+    });
+  }
+
+  async function loadFullPost(id: string) {
+    const cached = fullPostCacheRef.current.get(id);
+    if (cached) return cached;
+    const response = await fetch(`/api/store/admin/blogs/${id}`);
+    const payload = await parseApiJson(response);
+    if (!response.ok || !payload?.success || !payload?.data) {
+      throw new Error(payload?.message || "Failed to load article");
+    }
+    const full = payload.data as BlogPost;
+    fullPostCacheRef.current.set(id, full);
+    return full;
+  }
+
   async function load(selectId?: string) {
-    const response = await fetch("/api/store/admin/blogs");
+    const targetId = selectId || activeId || "";
+    const url = targetId
+      ? "/api/store/admin/blogs?summary=1"
+      : "/api/store/admin/blogs?summary=1&includeFirst=1";
+    const response = await fetch(url);
     const payload = await parseApiJson(response);
     if (!response.ok || !payload?.success) {
       throw new Error(payload?.message || "Failed to load blogs");
     }
     const list = (payload.data || []) as BlogPost[];
     setPosts(list);
-    const nextId = selectId || activeId || list[0]?._id || "";
-    const next = list.find((post) => post._id === nextId) || list[0];
-    if (next) {
-      setActiveId(next._id);
-      setDraft({
-        ...EMPTY,
-        ...next,
-        tags: next.tags?.length ? next.tags : ["Journal"],
-        seo: next.seo || { metaTitle: "", metaDescription: "" },
-      });
+    const nextId = targetId || list[0]?._id || "";
+    const nextSummary = list.find((post) => post._id === nextId) || list[0];
+    if (nextSummary) {
+      setActiveId(nextSummary._id);
+      const firstPost = payload.firstPost as BlogPost | null | undefined;
+      if (firstPost && firstPost._id === nextSummary._id) {
+        fullPostCacheRef.current.set(firstPost._id, firstPost);
+        applyDraft(firstPost);
+      } else {
+        const cached = fullPostCacheRef.current.get(nextSummary._id);
+        if (cached) {
+          applyDraft(cached);
+        } else {
+          applyDraft(nextSummary);
+          const full = await loadFullPost(nextSummary._id);
+          applyDraft(full);
+        }
+      }
     } else {
       setActiveId("");
       setDraft(EMPTY);
@@ -97,18 +167,39 @@ export default function BlogsAdminPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  function selectPost(post: BlogPost) {
+  async function selectPost(post: BlogPost) {
+    const seq = ++selectSeqRef.current;
     setActiveId(post._id);
     setCoverFile(null);
     setVideoFile(null);
+    if (coverInputRef.current) coverInputRef.current.value = "";
+    if (videoInputRef.current) videoInputRef.current.value = "";
     setSaved("");
     setError("");
-    setDraft({
-      ...EMPTY,
-      ...post,
-      tags: post.tags?.length ? post.tags : ["Journal"],
-      seo: post.seo || { metaTitle: "", metaDescription: "" },
-    });
+
+    const cached = fullPostCacheRef.current.get(post._id);
+    if (cached) {
+      setLoadingArticle(false);
+      applyDraft(cached);
+      return;
+    }
+
+    applyDraft(post);
+    setLoadingArticle(true);
+    try {
+      const full = await loadFullPost(post._id);
+      if (selectSeqRef.current === seq) {
+        applyDraft(full);
+      }
+    } catch (err) {
+      if (selectSeqRef.current === seq) {
+        setError(err instanceof Error ? err.message : "Failed to load article");
+      }
+    } finally {
+      if (selectSeqRef.current === seq) {
+        setLoadingArticle(false);
+      }
+    }
   }
 
   async function createPost() {
@@ -131,7 +222,15 @@ export default function BlogsAdminPage() {
       if (!response.ok || !payload?.success) {
         throw new Error(payload?.message || "Failed to create blog");
       }
-      await load(payload.data._id);
+      const created = payload.data as BlogPost;
+      fullPostCacheRef.current.set(created._id, created);
+      setPosts((prev) => [created, ...prev]);
+      setActiveId(created._id);
+      setCoverFile(null);
+      setVideoFile(null);
+      if (coverInputRef.current) coverInputRef.current.value = "";
+      if (videoInputRef.current) videoInputRef.current.value = "";
+      applyDraft(created);
       setSaved("Draft created — add the article, cover image, then publish");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to create blog");
@@ -187,9 +286,14 @@ export default function BlogsAdminPage() {
       if (!response.ok || !payload?.success) {
         throw new Error(payload?.message || "Failed to save blog");
       }
+      const updated = payload.data as BlogPost;
       setCoverFile(null);
       setVideoFile(null);
-      await load(draft._id);
+      if (coverInputRef.current) coverInputRef.current.value = "";
+      if (videoInputRef.current) videoInputRef.current.value = "";
+      fullPostCacheRef.current.set(updated._id, updated);
+      setPosts((prev) => prev.map((post) => (post._id === updated._id ? updated : post)));
+      applyDraft(updated);
       setSaved("Blog saved. It will show in the standard article layout on the website.");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to save blog");
@@ -198,17 +302,119 @@ export default function BlogsAdminPage() {
     }
   }
 
+  async function deleteCoverImage() {
+    if (!draft._id) return;
+    const hasSavedImage = Boolean(mediaSrc(draft.coverImage));
+    if (hasSavedImage && !window.confirm("Delete cover image from this blog post?")) return;
+
+    setError("");
+    setSaved("");
+    if (!hasSavedImage) {
+      setCoverFile(null);
+      if (coverInputRef.current) coverInputRef.current.value = "";
+      return;
+    }
+
+    setSaving(true);
+    try {
+      const response = await fetch(`/api/store/admin/home-blogs/${draft._id}/image`, {
+        method: "DELETE",
+      });
+      const payload = await parseApiJson(response);
+      if (!response.ok || !payload?.success) {
+        throw new Error(payload?.message || "Failed to delete cover image");
+      }
+      setCoverFile(null);
+      if (coverInputRef.current) coverInputRef.current.value = "";
+      setDraft((prev) => {
+        const next = { ...prev, coverImage: "" };
+        if (fullPostCacheRef.current.has(prev._id)) {
+          fullPostCacheRef.current.set(prev._id, {
+            ...fullPostCacheRef.current.get(prev._id)!,
+            coverImage: "",
+          });
+        }
+        return next;
+      });
+      setPosts((prev) =>
+        prev.map((post) => (post._id === draft._id ? { ...post, coverImage: "" } : post)),
+      );
+      setSaved("Cover image deleted");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to delete cover image");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function deleteFeaturedVideo() {
+    if (!draft._id) return;
+    const hasSavedVideo = Boolean(mediaSrc(draft.playbackUrl || draft.videoUrl));
+    if (hasSavedVideo && !window.confirm("Delete featured video from this blog post?")) return;
+
+    setError("");
+    setSaved("");
+    if (!hasSavedVideo) {
+      setVideoFile(null);
+      if (videoInputRef.current) videoInputRef.current.value = "";
+      return;
+    }
+
+    setSaving(true);
+    try {
+      const response = await fetch(`/api/store/admin/home-blogs/${draft._id}/video`, {
+        method: "DELETE",
+      });
+      const payload = await parseApiJson(response);
+      if (!response.ok || !payload?.success) {
+        throw new Error(payload?.message || "Failed to delete featured video");
+      }
+      setVideoFile(null);
+      if (videoInputRef.current) videoInputRef.current.value = "";
+      setDraft((prev) => {
+        const next = { ...prev, videoUrl: "", playbackUrl: "" };
+        if (fullPostCacheRef.current.has(prev._id)) {
+          fullPostCacheRef.current.set(prev._id, {
+            ...fullPostCacheRef.current.get(prev._id)!,
+            videoUrl: "",
+            playbackUrl: "",
+          });
+        }
+        return next;
+      });
+      setPosts((prev) =>
+        prev.map((post) =>
+          post._id === draft._id ? { ...post, videoUrl: "", playbackUrl: "" } : post,
+        ),
+      );
+      setSaved("Featured video deleted");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to delete featured video");
+    } finally {
+      setSaving(false);
+    }
+  }
+
   async function deletePost() {
     if (!draft._id) return;
     if (!window.confirm(`Delete "${draft.title || "this post"}"?`)) return;
-    const response = await fetch(`/api/store/admin/blogs/${draft._id}`, { method: "DELETE" });
+    const deletedId = draft._id;
+    const response = await fetch(`/api/store/admin/blogs/${deletedId}`, { method: "DELETE" });
     const payload = await parseApiJson(response);
     if (!response.ok || !payload?.success) {
       setError(payload?.message || "Failed to delete blog");
       return;
     }
+    fullPostCacheRef.current.delete(deletedId);
+    const remaining = posts.filter((post) => post._id !== deletedId);
+    setPosts(remaining);
     setSaved("Blog deleted");
-    await load();
+    if (remaining[0]) {
+      await selectPost(remaining[0]);
+    } else {
+      setActiveId("");
+      setDraft(EMPTY);
+    }
   }
 
   return (
@@ -276,7 +482,18 @@ export default function BlogsAdminPage() {
                   Title
                   <input
                     value={draft.title}
-                    onChange={(event) => setDraft((prev) => ({ ...prev, title: event.target.value }))}
+                    onChange={(event) => {
+                      const nextTitle = event.target.value;
+                      setDraft((prev) => {
+                        const prevAutoSlug = slugify(prev.title);
+                        const shouldSyncSlug = !prev.slug || prev.slug === prevAutoSlug;
+                        return {
+                          ...prev,
+                          title: nextTitle,
+                          slug: shouldSyncSlug ? slugify(nextTitle) : prev.slug,
+                        };
+                      });
+                    }}
                     className="mt-1 w-full rounded-xl border border-stone-200 px-3 py-2"
                   />
                 </label>
@@ -349,7 +566,12 @@ export default function BlogsAdminPage() {
               </label>
 
               <div>
-                <p className="mb-1 text-sm text-stone-700">Article</p>
+                <div className="mb-1 flex items-center justify-between gap-2">
+                  <p className="text-sm text-stone-700">Article</p>
+                  {loadingArticle ? (
+                    <span className="text-xs text-stone-500">Loading article…</span>
+                  ) : null}
+                </div>
                 <BlogRichTextEditor
                   value={draft.content}
                   onChange={(content) => setDraft((prev) => ({ ...prev, content }))}
@@ -357,35 +579,84 @@ export default function BlogsAdminPage() {
               </div>
 
               <div className="grid gap-3 md:grid-cols-2">
-                <label className="text-sm text-stone-700">
-                  Cover image
-                  {mediaSrc(draft.coverImage) ? (
+                <div className="rounded-xl border border-stone-200 p-3 text-sm text-stone-700">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-medium">Cover image</span>
+                    {coverPreviewUrl || mediaSrc(draft.coverImage) ? (
+                      <button
+                        type="button"
+                        onClick={deleteCoverImage}
+                        disabled={saving}
+                        className="inline-flex items-center gap-1 rounded-lg border border-rose-300 bg-rose-50 px-2.5 py-1 text-xs font-semibold text-rose-700 transition hover:bg-rose-100 disabled:opacity-60"
+                      >
+                        <Trash2 className="h-3 w-3" />
+                        Delete image
+                      </button>
+                    ) : null}
+                  </div>
+                  {coverPreviewUrl || mediaSrc(draft.coverImage) ? (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={mediaSrc(draft.coverImage)} alt="" className="mt-2 h-28 w-full rounded-xl object-cover" />
-                  ) : null}
-                  <input
-                    type="file"
-                    accept="image/png,image/jpeg,image/webp"
-                    className="mt-2 block w-full text-sm"
-                    onChange={(event) => setCoverFile(event.target.files?.[0] || null)}
-                  />
-                </label>
-                <label className="text-sm text-stone-700">
-                  Featured video
-                  {mediaSrc(draft.playbackUrl || draft.videoUrl) ? (
-                    <video
-                      src={mediaSrc(draft.playbackUrl || draft.videoUrl)}
-                      controls
-                      className="mt-2 h-28 w-full rounded-xl object-cover"
+                    <img
+                      src={coverPreviewUrl || mediaSrc(draft.coverImage)}
+                      alt=""
+                      className="mt-2 h-32 w-full rounded-xl object-cover"
                     />
-                  ) : null}
-                  <input
-                    type="file"
-                    accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov"
-                    className="mt-2 block w-full text-sm"
-                    onChange={(event) => setVideoFile(event.target.files?.[0] || null)}
-                  />
-                </label>
+                  ) : (
+                    <div className="mt-2 flex h-32 items-center justify-center rounded-xl bg-stone-100 text-xs text-stone-400">
+                      No cover image selected
+                    </div>
+                  )}
+                  <label className="mt-2 inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-stone-200 bg-stone-50 px-3 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-100">
+                    Select image
+                    <input
+                      ref={coverInputRef}
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp"
+                      className="sr-only"
+                      onChange={(event) => setCoverFile(event.target.files?.[0] || null)}
+                    />
+                  </label>
+                </div>
+
+                <div className="rounded-xl border border-stone-200 p-3 text-sm text-stone-700">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-medium">Featured video</span>
+                    {videoPreviewUrl || mediaSrc(draft.playbackUrl || draft.videoUrl) ? (
+                      <button
+                        type="button"
+                        onClick={deleteFeaturedVideo}
+                        disabled={saving}
+                        className="inline-flex items-center gap-1 rounded-lg border border-rose-300 bg-rose-50 px-2.5 py-1 text-xs font-semibold text-rose-700 transition hover:bg-rose-100 disabled:opacity-60"
+                      >
+                        <Trash2 className="h-3 w-3" />
+                        Delete video
+                      </button>
+                    ) : null}
+                  </div>
+                  {videoPreviewUrl || mediaSrc(draft.playbackUrl || draft.videoUrl) ? (
+                    <video
+                      key={videoPreviewUrl || mediaSrc(draft.playbackUrl || draft.videoUrl)}
+                      src={videoPreviewUrl || mediaSrc(draft.playbackUrl || draft.videoUrl)}
+                      controls
+                      preload="none"
+                      className="mt-2 h-32 w-full rounded-xl bg-black object-cover"
+                    />
+                  ) : (
+                    <div className="mt-2 flex h-32 items-center justify-center rounded-xl bg-stone-100 text-xs text-stone-400">
+                      No featured video selected
+                    </div>
+                  )}
+                  <label className="mt-2 inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-stone-200 bg-stone-50 px-3 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-100">
+                    Select video
+                    <input
+                      ref={videoInputRef}
+                      type="file"
+                      accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov"
+                      className="sr-only"
+                      onChange={(event) => setVideoFile(event.target.files?.[0] || null)}
+                    />
+                  </label>
+                </div>
               </div>
 
               <div className="grid gap-3 md:grid-cols-2">

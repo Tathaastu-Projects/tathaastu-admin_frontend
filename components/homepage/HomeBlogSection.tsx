@@ -54,6 +54,7 @@ export function HomeBlogSection() {
   const [saving, setSaving] = useState(false);
   const [creating, setCreating] = useState(false);
   const [newTitle, setNewTitle] = useState("");
+  const [mediaVersion, setMediaVersion] = useState(0);
   const [error, setError] = useState("");
   const [saved, setSaved] = useState("");
 
@@ -106,6 +107,7 @@ export function HomeBlogSection() {
         throw new Error(payload?.message || "Failed to save blog cards");
       }
       setItems((payload.data || []).map((item: SavedItem) => toItem(item)));
+      setMediaVersion((v) => v + 1);
       setSaved("Blog cards updated — videos compressed on the server when uploaded");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to save blog cards");
@@ -152,23 +154,37 @@ export function HomeBlogSection() {
   };
 
   const deletePhoto = async (index: number, id: string) => {
+    const item = items[index];
+    const hasSaved = Boolean(item?.coverImage);
     if (!window.confirm("Delete photo from this blog card?")) return;
+    setError("");
     setItems((prev) =>
       prev.map((row, i) =>
         i === index ? { ...row, coverImage: "", file: null, preview: "" } : row,
       ),
     );
+    setMediaVersion((v) => v + 1);
+    if (!hasSaved) {
+      setSaved("Selected photo removed");
+      return;
+    }
     try {
       const res = await fetch(`/api/store/admin/home-blogs/${id}/image`, { method: "DELETE" });
       const payload = await parseApiJson(res);
-      if (res.ok && payload.success) setSaved("Blog photo deleted");
-    } catch (_err) {
-      // Local state already updated
+      if (!res.ok || !payload?.success) {
+        throw new Error(payload?.message || "Failed to delete photo");
+      }
+      setSaved("Blog photo deleted");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to delete photo");
     }
   };
 
   const deleteVideo = async (index: number, id: string) => {
+    const item = items[index];
+    const hasSaved = Boolean(item?.playbackUrl || item?.videoUrl);
     if (!window.confirm("Delete video from this blog card?")) return;
+    setError("");
     setItems((prev) =>
       prev.map((row, i) =>
         i === index
@@ -176,12 +192,20 @@ export function HomeBlogSection() {
           : row,
       ),
     );
+    setMediaVersion((v) => v + 1);
+    if (!hasSaved) {
+      setSaved("Selected video removed");
+      return;
+    }
     try {
       const res = await fetch(`/api/store/admin/home-blogs/${id}/video`, { method: "DELETE" });
       const payload = await parseApiJson(res);
-      if (res.ok && payload.success) setSaved("Blog video deleted");
-    } catch (_err) {
-      // Local state already updated
+      if (!res.ok || !payload?.success) {
+        throw new Error(payload?.message || "Failed to delete video");
+      }
+      setSaved("Blog video deleted");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to delete video");
     }
   };
 
@@ -323,6 +347,7 @@ export function HomeBlogSection() {
                 <label className="block text-sm text-stone-700">
                   Upload photo
                   <input
+                    key={`image-${item._id}-${mediaVersion}`}
                     type="file"
                     accept="image/png,image/jpeg,image/webp"
                     className="mt-1 block w-full text-sm"
@@ -345,6 +370,7 @@ export function HomeBlogSection() {
                 <label className="block text-sm text-stone-700">
                   Upload video
                   <input
+                    key={`video-${item._id}-${mediaVersion}`}
                     type="file"
                     accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov"
                     className="mt-1 block w-full text-sm"

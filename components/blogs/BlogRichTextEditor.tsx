@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Bold,
   Heading2,
@@ -11,6 +11,7 @@ import {
   List,
   ListOrdered,
   RemoveFormatting,
+  Trash2,
   Underline,
   Video,
 } from "lucide-react";
@@ -22,8 +23,63 @@ type Props = {
   placeholder?: string;
 };
 
+type EmbeddedMedia = {
+  kind: "video" | "image";
+  index: number;
+  src: string;
+  label: string;
+};
+
 function run(command: string, commandValue?: string) {
   document.execCommand(command, false, commandValue);
+}
+
+function optimizeEditorMedia(root: HTMLElement) {
+  root.querySelectorAll("video").forEach((video) => {
+    video.preload = "none";
+    video.controls = true;
+    video.playsInline = true;
+  });
+  root.querySelectorAll("img").forEach((img) => {
+    img.loading = "lazy";
+    img.decoding = "async";
+  });
+}
+
+function fileLabel(src: string, fallback: string) {
+  const clean = src.split("?")[0].split("#")[0];
+  const last = clean.split("/").filter(Boolean).pop() || fallback;
+  return last.replace(/^\d+-[a-f0-9]+-/, "");
+}
+
+function extractEmbeddedMedia(html: string): EmbeddedMedia[] {
+  if (!html || typeof window === "undefined" || typeof DOMParser === "undefined") return [];
+  const doc = new DOMParser().parseFromString(html, "text/html");
+  const list: EmbeddedMedia[] = [];
+  doc.querySelectorAll("video").forEach((node, index) => {
+    const src = node.getAttribute("src") || node.querySelector("source")?.getAttribute("src") || "";
+    if (!src) return;
+    list.push({ kind: "video", index, src, label: fileLabel(src, `Video ${index + 1}`) });
+  });
+  doc.querySelectorAll("img").forEach((node, index) => {
+    const src = node.getAttribute("src") || "";
+    if (!src) return;
+    list.push({ kind: "image", index, src, label: fileLabel(src, `Image ${index + 1}`) });
+  });
+  return list;
+}
+
+function removeMediaFromElement(node: Element) {
+  const parent = node.parentElement;
+  node.remove();
+  if (
+    parent &&
+    (parent.tagName === "P" || parent.tagName === "FIGURE" || parent.tagName === "DIV") &&
+    !parent.textContent?.trim() &&
+    !parent.querySelector("img, video, iframe")
+  ) {
+    parent.remove();
+  }
 }
 
 export function BlogRichTextEditor({
@@ -35,19 +91,24 @@ export function BlogRichTextEditor({
   const lastHtml = useRef(value);
   const imageInput = useRef<HTMLInputElement>(null);
   const videoInput = useRef<HTMLInputElement>(null);
+  const [uploading, setUploading] = useState<"image" | "video" | null>(null);
+
+  const embeddedMedia = useMemo(() => extractEmbeddedMedia(value), [value]);
 
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
     if (value !== lastHtml.current && el.innerHTML !== value) {
       el.innerHTML = value || "";
-      lastHtml.current = value;
+      optimizeEditorMedia(el);
+      lastHtml.current = el.innerHTML === "<br>" ? "" : el.innerHTML;
     }
   }, [value]);
 
   function emit() {
     const el = ref.current;
     if (!el) return;
+    optimizeEditorMedia(el);
     const html = el.innerHTML === "<br>" ? "" : el.innerHTML;
     lastHtml.current = html;
     onChange(html);
@@ -59,22 +120,71 @@ export function BlogRichTextEditor({
     emit();
   }
 
+  function removeMedia(kind: "video" | "image", index: number) {
+    const el = ref.current;
+    if (el) {
+      const target = el.querySelectorAll(kind === "video" ? "video" : "img")[index];
+      if (target) {
+        removeMediaFromElement(target);
+        emit();
+        return;
+      }
+    }
+    if (typeof DOMParser !== "undefined") {
+      const doc = new DOMParser().parseFromString(value || "", "text/html");
+      const target = doc.body.querySelectorAll(kind === "video" ? "video" : "img")[index];
+      if (target) {
+        removeMediaFromElement(target);
+        const nextHtml = doc.body.innerHTML === "<br>" ? "" : doc.body.innerHTML;
+        lastHtml.current = nextHtml;
+        onChange(nextHtml);
+      }
+    }
+  }
+
+  function handleKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
+    if (event.key !== "Backspace" && event.key !== "Delete") return;
+    const sel = window.getSelection();
+    if (!sel || !sel.rangeCount || !ref.current) return;
+    const range = sel.getRangeAt(0);
+    if (!range.collapsed) return;
+
+    const container = range.startContainer;
+    const block =
+      container.nodeType === Node.ELEMENT_NODE
+        ? (container as Element)
+        : container.parentElement;
+    if (!block) return;
+
+    const mediaChild = block.querySelector("video, img");
+    if (mediaChild && !block.textContent?.trim()) {
+      event.preventDefault();
+      removeMediaFromElement(mediaChild);
+      emit();
+    }
+  }
+
   async function uploadAndInsert(file: File, kind: "image" | "video") {
-    const body = new FormData();
-    body.set("file", file);
-    const response = await fetch("/api/store/admin/blogs/media", { method: "POST", body });
-    const payload = await parseApiJson(response);
-    if (!response.ok || !payload?.success || !payload?.data?.url) {
-      throw new Error(payload?.message || "Upload failed");
+    setUploading(kind);
+    try {
+      const body = new FormData();
+      body.set("file", file);
+      const response = await fetch("/api/store/admin/blogs/media", { method: "POST", body });
+      const payload = await parseApiJson(response);
+      if (!response.ok || !payload?.success || !payload?.data?.url) {
+        throw new Error(payload?.message || "Upload failed");
+      }
+      const url = String(payload.data.url);
+      ref.current?.focus();
+      if (kind === "video") {
+        run("insertHTML", `<p><video src="${url}" controls playsinline preload="none"></video></p>`);
+      } else {
+        run("insertHTML", `<p><img src="${url}" alt="" loading="lazy"></p>`);
+      }
+      emit();
+    } finally {
+      setUploading(null);
     }
-    const url = String(payload.data.url);
-    ref.current?.focus();
-    if (kind === "video") {
-      run("insertHTML", `<p><video src="${url}" controls playsinline></video></p>`);
-    } else {
-      run("insertHTML", `<p><img src="${url}" alt=""></p>`);
-    }
-    emit();
   }
 
   return (
@@ -125,7 +235,51 @@ export function BlogRichTextEditor({
         <ToolbarBtn label="Clear formatting" onClick={() => apply("removeFormat")}>
           <RemoveFormatting className="h-3.5 w-3.5" />
         </ToolbarBtn>
+        {uploading ? (
+          <span className="ml-2 text-xs font-medium text-brand-maroon">
+            Uploading {uploading}…
+          </span>
+        ) : null}
       </div>
+
+      {embeddedMedia.length ? (
+        <div className="border-b border-stone-200 bg-stone-50/70 px-3 py-2">
+          <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-stone-500">
+            Article media ({embeddedMedia.length})
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {embeddedMedia.map((item) => (
+              <div
+                key={`${item.kind}-${item.index}-${item.src}`}
+                className="inline-flex items-center gap-2 rounded-lg border border-stone-200 bg-white px-2.5 py-1 text-xs text-stone-700"
+              >
+                {item.kind === "video" ? (
+                  <Video className="h-3.5 w-3.5 shrink-0 text-brand-maroon" />
+                ) : (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={item.src}
+                    alt=""
+                    loading="lazy"
+                    className="h-5 w-5 shrink-0 rounded object-cover"
+                  />
+                )}
+                <span className="max-w-[180px] truncate" title={item.src}>
+                  {item.label}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => removeMedia(item.kind, item.index)}
+                  className="inline-flex items-center gap-1 rounded border border-rose-200 bg-rose-50 px-1.5 py-0.5 text-[11px] font-semibold text-rose-700 transition hover:bg-rose-100"
+                >
+                  <Trash2 className="h-3 w-3" />
+                  Remove
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : null}
 
       <div className="relative">
         {!value || value === "<br>" ? (
@@ -141,6 +295,7 @@ export function BlogRichTextEditor({
           suppressContentEditableWarning
           onInput={emit}
           onBlur={emit}
+          onKeyDown={handleKeyDown}
           className="blog-admin-editor min-h-[22rem] px-3 py-2.5 text-sm text-stone-800 outline-none"
         />
       </div>
