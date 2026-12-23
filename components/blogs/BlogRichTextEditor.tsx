@@ -34,6 +34,34 @@ function run(command: string, commandValue?: string) {
   document.execCommand(command, false, commandValue);
 }
 
+function prepareEditorHtml(html: string) {
+  if (!html) return "";
+  return html
+    .replace(/<video\b([^>]*)>/gi, (_match, attrs: string) => {
+      const cleaned = attrs
+        .replace(/\s+preload\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, "")
+        .trim();
+      const extra = [
+        'preload="none"',
+        /\bcontrols\b/i.test(cleaned) ? "" : "controls",
+        /\bplaysinline\b/i.test(cleaned) ? "" : "playsinline",
+      ]
+        .filter(Boolean)
+        .join(" ");
+      return `<video ${cleaned ? `${cleaned} ` : ""}${extra}>`;
+    })
+    .replace(/<img\b([^>]*)>/gi, (_match, attrs: string) => {
+      const cleaned = attrs.trim();
+      const extra = [
+        /\bloading\s*=/i.test(cleaned) ? "" : 'loading="lazy"',
+        /\bdecoding\s*=/i.test(cleaned) ? "" : 'decoding="async"',
+      ]
+        .filter(Boolean)
+        .join(" ");
+      return `<img ${cleaned}${extra ? ` ${extra}` : ""}>`;
+    });
+}
+
 function optimizeEditorMedia(root: HTMLElement) {
   root.querySelectorAll("video").forEach((video) => {
     video.preload = "none";
@@ -88,7 +116,7 @@ export function BlogRichTextEditor({
   placeholder = "Write the article…",
 }: Props) {
   const ref = useRef<HTMLDivElement>(null);
-  const lastHtml = useRef(value);
+  const lastHtml = useRef<string | null>(null);
   const imageInput = useRef<HTMLInputElement>(null);
   const videoInput = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState<"image" | "video" | null>(null);
@@ -98,10 +126,13 @@ export function BlogRichTextEditor({
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    if (value !== lastHtml.current && el.innerHTML !== value) {
-      el.innerHTML = value || "";
-      optimizeEditorMedia(el);
-      lastHtml.current = el.innerHTML === "<br>" ? "" : el.innerHTML;
+    if (value !== lastHtml.current) {
+      const prepared = prepareEditorHtml(value || "");
+      if (el.innerHTML !== prepared) {
+        el.innerHTML = prepared;
+        optimizeEditorMedia(el);
+      }
+      lastHtml.current = value || "";
     }
   }, [value]);
 
@@ -228,9 +259,6 @@ export function BlogRichTextEditor({
         <span className="mx-1 h-4 w-px bg-stone-200" />
         <ToolbarBtn label="Insert image" onClick={() => imageInput.current?.click()}>
           <ImagePlus className="h-3.5 w-3.5" />
-        </ToolbarBtn>
-        <ToolbarBtn label="Insert video" onClick={() => videoInput.current?.click()}>
-          <Video className="h-3.5 w-3.5" />
         </ToolbarBtn>
         <ToolbarBtn label="Clear formatting" onClick={() => apply("removeFormat")}>
           <RemoveFormatting className="h-3.5 w-3.5" />

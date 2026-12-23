@@ -428,7 +428,7 @@ export default function BlogsAdminPage() {
             </div>
             <h1 className="font-serif text-3xl font-semibold text-brand-deepMaroon">Blogs</h1>
             <p className="mt-2 max-w-2xl text-sm text-stone-600">
-              Write full articles with headings, lists, images, and videos. Cover photos still appear
+              Write full articles with headings, lists, and images. Cover photos still appear
               on the homepage Blog cards.
             </p>
           </div>
@@ -614,46 +614,6 @@ export default function BlogsAdminPage() {
                       accept="image/png,image/jpeg,image/webp"
                       className="sr-only"
                       onChange={(event) => setCoverFile(event.target.files?.[0] || null)}
-                    />
-                  </label>
-                </div>
-
-                <div className="rounded-xl border border-stone-200 p-3 text-sm text-stone-700">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-medium">Featured video</span>
-                    {videoPreviewUrl || mediaSrc(draft.playbackUrl || draft.videoUrl) ? (
-                      <button
-                        type="button"
-                        onClick={deleteFeaturedVideo}
-                        disabled={saving}
-                        className="inline-flex items-center gap-1 rounded-lg border border-rose-300 bg-rose-50 px-2.5 py-1 text-xs font-semibold text-rose-700 transition hover:bg-rose-100 disabled:opacity-60"
-                      >
-                        <Trash2 className="h-3 w-3" />
-                        Delete video
-                      </button>
-                    ) : null}
-                  </div>
-                  {videoPreviewUrl || mediaSrc(draft.playbackUrl || draft.videoUrl) ? (
-                    <video
-                      key={videoPreviewUrl || mediaSrc(draft.playbackUrl || draft.videoUrl)}
-                      src={videoPreviewUrl || mediaSrc(draft.playbackUrl || draft.videoUrl)}
-                      controls
-                      preload="none"
-                      className="mt-2 h-32 w-full rounded-xl bg-black object-cover"
-                    />
-                  ) : (
-                    <div className="mt-2 flex h-32 items-center justify-center rounded-xl bg-stone-100 text-xs text-stone-400">
-                      No featured video selected
-                    </div>
-                  )}
-                  <label className="mt-2 inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-stone-200 bg-stone-50 px-3 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-100">
-                    Select video
-                    <input
-                      ref={videoInputRef}
-                      type="file"
-                      accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov"
-                      className="sr-only"
-                      onChange={(event) => setVideoFile(event.target.files?.[0] || null)}
                     />
                   </label>
                 </div>

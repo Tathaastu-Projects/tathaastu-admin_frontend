@@ -47,12 +47,14 @@ import {
   Loader2,
   FileText,
   GripVertical,
+  Video,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import RichTextEditor from "@/components/RichTextEditor";
 import APlusModulesEditor, {
   type APlusModule,
 } from "@/components/APlusModulesEditor";
+import ProductVideosEditor, { type ProductVideo } from "@/components/ProductVideosEditor";
 
 type ProductStatus = "draft" | "listed" | "unlisted";
 
@@ -106,6 +108,9 @@ interface Product {
     whyToWear?: string;
     howToWear?: string;
     dharanVidhi?: string;
+    whyToUse?: string;
+    howToUse?: string;
+    sthapitVidhi?: string;
     bestDayToWear?: string;
     productSpecification?: string;
     careInstructions?: string;
@@ -115,6 +120,8 @@ interface Product {
   };
   /** Per-product A+ visual modules for the store product page */
   aPlusModules?: APlusModule[];
+  /** Vertical videos for the store product page "Watch and Shop" section */
+  videos?: ProductVideo[];
   boughtTogetherProductIds?: string[];
   linkedRemedyId?: string | null;
   linkedRemedyName?: string;
@@ -182,6 +189,9 @@ const emptyForm = {
     whyToWear: "",
     howToWear: "",
     dharanVidhi: "",
+    whyToUse: "",
+    howToUse: "",
+    sthapitVidhi: "",
     bestDayToWear: "",
     productSpecification: "",
     careInstructions: "",
@@ -190,6 +200,7 @@ const emptyForm = {
     returnExchange: "",
   },
   aPlusModules: [] as APlusModule[],
+  videos: [] as ProductVideo[],
   boughtTogetherIdsText: "",
   linkedRemedyId: "",
   linkedRemedyName: "",
@@ -329,6 +340,13 @@ export default function ProductsPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [uploadingImages, setUploadingImages] = useState(false);
+  const [showCommonVideos, setShowCommonVideos] = useState(false);
+  const [commonVideosTitle, setCommonVideosTitle] = useState("");
+  const [commonVideos, setCommonVideos] = useState<ProductVideo[]>([]);
+  const [loadingCommonVideos, setLoadingCommonVideos] = useState(false);
+  const [savingCommonVideos, setSavingCommonVideos] = useState(false);
+  const [commonVideosError, setCommonVideosError] = useState("");
+  const [commonVideosSavedMsg, setCommonVideosSavedMsg] = useState("");
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
@@ -497,6 +515,58 @@ export default function ProductsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [statusFilter, categoryFilter, lowStockOnly, page]);
 
+  const openCommonVideos = async () => {
+    setShowCommonVideos(true);
+    setCommonVideosError("");
+    setCommonVideosSavedMsg("");
+    setLoadingCommonVideos(true);
+    try {
+      const response = await fetch("/api/products/common-videos", { headers: actorHeaders });
+      const data = await parseApiJson<{
+        success?: boolean;
+        message?: string;
+        data?: { title?: string; videos?: ProductVideo[] };
+      }>(response);
+      if (!response.ok || !data.success) {
+        throw new Error(asErrorMessage(data.message, "Failed to load common PDP videos"));
+      }
+      setCommonVideosTitle(data.data?.title || "");
+      setCommonVideos(Array.isArray(data.data?.videos) ? data.data.videos : []);
+    } catch (err) {
+      setCommonVideosError(err instanceof Error ? err.message : "Failed to load common PDP videos");
+    } finally {
+      setLoadingCommonVideos(false);
+    }
+  };
+
+  const saveCommonVideos = async () => {
+    setSavingCommonVideos(true);
+    setCommonVideosError("");
+    setCommonVideosSavedMsg("");
+    try {
+      const response = await fetch("/api/products/common-videos", {
+        method: "PUT",
+        headers: actorHeaders,
+        body: JSON.stringify({ title: commonVideosTitle, videos: commonVideos }),
+      });
+      const data = await parseApiJson<{
+        success?: boolean;
+        message?: string;
+        data?: { title?: string; videos?: ProductVideo[] };
+      }>(response);
+      if (!response.ok || !data.success) {
+        throw new Error(asErrorMessage(data.message, "Failed to save common PDP videos"));
+      }
+      setCommonVideosTitle(data.data?.title || "");
+      setCommonVideos(Array.isArray(data.data?.videos) ? data.data.videos : []);
+      setCommonVideosSavedMsg("Saved! These videos will show on all product pages.");
+    } catch (err) {
+      setCommonVideosError(err instanceof Error ? err.message : "Failed to save common PDP videos");
+    } finally {
+      setSavingCommonVideos(false);
+    }
+  };
+
   const openCreate = () => {
     setEditingId(null);
     setForm({ ...emptyForm, discountPercent: 0 });
@@ -555,6 +625,9 @@ export default function ProductsPage() {
         whyToWear: product.contentSections?.whyToWear || "",
         howToWear: product.contentSections?.howToWear || "",
         dharanVidhi: product.contentSections?.dharanVidhi || "",
+        whyToUse: product.contentSections?.whyToUse || "",
+        howToUse: product.contentSections?.howToUse || "",
+        sthapitVidhi: product.contentSections?.sthapitVidhi || "",
         bestDayToWear: product.contentSections?.bestDayToWear || "",
         productSpecification: product.contentSections?.productSpecification || "",
         careInstructions: product.contentSections?.careInstructions || "",
@@ -567,6 +640,17 @@ export default function ProductsPage() {
             ...mod,
             imagePosition: mod.imagePosition === "right" ? "right" : "left",
           }))
+        : [],
+      videos: Array.isArray(product.videos)
+        ? product.videos
+            .filter((video) => video?.url)
+            .map((video, index) => ({
+              id: video.id || `video-${index}-${video.url}`,
+              url: video.url,
+              posterUrl: video.posterUrl || "",
+              title: video.title || "",
+              isActive: video.isActive !== false,
+            }))
         : [],
       boughtTogetherIdsText: (product.boughtTogetherProductIds || []).join(", "),
       linkedRemedyId: product.linkedRemedyId || "",
@@ -961,6 +1045,14 @@ export default function ProductsPage() {
               >
                 <FileSpreadsheet className="h-4 w-4 text-brand-maroon" />
                 Upload Excel
+              </button>
+              <button
+                type="button"
+                onClick={() => void openCommonVideos()}
+                className="inline-flex items-center gap-2 rounded-2xl border border-brand-maroon/20 bg-white px-4 py-2.5 text-sm font-medium text-brand-maroon shadow-sm transition hover:bg-stone-50"
+              >
+                <Video className="h-4 w-4" />
+                Common PDP Videos
               </button>
               <button
                 type="button"
@@ -1624,6 +1716,12 @@ export default function ProductsPage() {
                     </label>
                   </div>
 
+                  <ProductVideosEditor
+                    value={form.videos}
+                    onChange={(videos) => setForm((prev) => ({ ...prev, videos }))}
+                    actorHeaders={actorHeaders}
+                  />
+
                   <APlusModulesEditor
                     value={form.aPlusModules}
                     onChange={(aPlusModules) => setForm((prev) => ({ ...prev, aPlusModules }))}
@@ -1642,6 +1740,9 @@ export default function ProductsPage() {
                           ["whyToWear", "Why to Wear?"],
                           ["howToWear", "How to Wear?"],
                           ["dharanVidhi", "Dharan Karne ki Vidhi"],
+                          ["whyToUse", "Why to use?"],
+                          ["howToUse", "How to use?"],
+                          ["sthapitVidhi", "Sthapit Karne Ki Vidhi"],
                           ["shippingReturnPolicy", "Shipping & Return Policy"],
                           ["shopByRashi", "Shop by Rashi"],
                           ["keyBenefits", "Key Benefits"],
@@ -2413,6 +2514,100 @@ export default function ProductsPage() {
                       Import Another File
                     </button>
                   )}
+                </div>
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        <AnimatePresence>
+          {showCommonVideos && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 backdrop-blur-sm"
+              onClick={() => !savingCommonVideos && setShowCommonVideos(false)}
+            >
+              <motion.div
+                initial={{ opacity: 0, scale: 0.97, y: 12 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.97, y: 12 }}
+                onClick={(e) => e.stopPropagation()}
+                className="flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-3xl bg-white shadow-2xl"
+              >
+                <div className="flex items-center justify-between border-b border-stone-200 px-6 py-4">
+                  <div>
+                    <h2 className="text-lg font-bold text-stone-900">Common PDP Videos</h2>
+                    <p className="text-xs text-stone-500">
+                      Shown on all product pages right before &quot;You may also like&quot;.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={savingCommonVideos}
+                    onClick={() => setShowCommonVideos(false)}
+                    className="rounded-xl p-2 text-stone-500 hover:bg-stone-100"
+                    aria-label="Close"
+                  >
+                    <X className="h-5 w-5" />
+                  </button>
+                </div>
+
+                <div className="flex-1 space-y-4 overflow-y-auto p-6">
+                  {loadingCommonVideos ? (
+                    <div className="flex items-center justify-center py-12 text-sm text-stone-500">
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                      Loading videos…
+                    </div>
+                  ) : (
+                    <>
+                      <label className="block text-sm">
+                        <span className="mb-1 block font-medium text-stone-700">
+                          Section heading (optional)
+                        </span>
+                        <input
+                          value={commonVideosTitle}
+                          onChange={(e) => setCommonVideosTitle(e.target.value)}
+                          className="w-full rounded-xl border border-stone-200 px-3 py-2.5 text-sm"
+                          placeholder="Watch and Shop"
+                        />
+                      </label>
+
+                      <ProductVideosEditor
+                        value={commonVideos}
+                        onChange={setCommonVideos}
+                        actorHeaders={actorHeaders}
+                      />
+
+                      {commonVideosError ? (
+                        <p className="text-xs font-medium text-rose-600">{commonVideosError}</p>
+                      ) : null}
+                      {commonVideosSavedMsg ? (
+                        <p className="text-xs font-medium text-emerald-700">{commonVideosSavedMsg}</p>
+                      ) : null}
+                    </>
+                  )}
+                </div>
+
+                <div className="flex items-center justify-end gap-3 border-t border-stone-200 px-6 py-4">
+                  <button
+                    type="button"
+                    disabled={savingCommonVideos}
+                    onClick={() => setShowCommonVideos(false)}
+                    className="rounded-xl border border-stone-200 px-4 py-2 text-sm font-medium text-stone-700 hover:bg-stone-50"
+                  >
+                    Close
+                  </button>
+                  <button
+                    type="button"
+                    disabled={savingCommonVideos || loadingCommonVideos}
+                    onClick={() => void saveCommonVideos()}
+                    className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-brand-maroon to-brand-deepMaroon px-5 py-2 text-sm font-semibold text-white shadow-sm hover:opacity-95 disabled:opacity-50"
+                  >
+                    {savingCommonVideos ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+                    {savingCommonVideos ? "Saving…" : "Save Common Videos"}
+                  </button>
                 </div>
               </motion.div>
             </motion.div>
